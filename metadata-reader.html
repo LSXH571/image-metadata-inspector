@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图片元数据解析 · Metadata Inspector</title>
+<style>
+:root{
+  --bg:#f6f7fb; --panel:#ffffff; --panel-2:#fafbfe; --line:#e5e8f0; --line-2:#eef0f6;
+  --tx:#1c2233; --tx-2:#5b6478; --tx-3:#8b93a7;
+  --accent:#6c5ce7; --accent-2:#8b7cf6; --accent-soft:#f0edff;
+  --cyan:#0ea5b7; --cyan-soft:#e5f8fa;
+  --green:#16845b; --green-soft:#e6f6ee;
+  --amber:#b8730a; --amber-soft:#fff4e0;
+  --red:#c0392b; --red-soft:#fdeceb;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Consolas,"Liberation Mono",Menlo,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  --shadow:0 1px 2px rgba(20,25,50,.04),0 8px 28px rgba(30,35,70,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font-family:inherit}
+.topbar{background:linear-gradient(110deg,#211b46 0%,#4b3a94 45%,#6c5ce7 100%);color:#fff;padding:20px 28px 18px;box-shadow:0 4px 20px rgba(50,40,120,.18)}
+.topbar-in{max-width:1560px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.title-wrap h1{margin:0;font-size:19px;font-weight:650;letter-spacing:.2px}
+.title-wrap p{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.72)}
+.topbar-right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tb-chip{font-size:11.5px;padding:6px 11px;border-radius:20px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.9)}
+.tb-btn{font-size:12px;padding:7px 13px;border-radius:8px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff;cursor:pointer}
+.tb-btn:hover{background:rgba(255,255,255,.26)}
+.wrap{max-width:1560px;margin:0 auto;padding:20px 24px 60px;display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:1050px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.card-h{padding:14px 16px;border-bottom:1px solid var(--line-2);display:flex;align-items:center;gap:9px}
+.card-h h2{margin:0;font-size:13.5px;font-weight:650;letter-spacing:.2px}
+.card-h .sub{font-size:11px;color:var(--tx-3);margin-left:auto}
+.card-b{padding:16px}
+.left{display:flex;flex-direction:column;gap:16px;position:sticky;top:16px}
+@media(max-width:1050px){.left{position:static}}
+.drop{border:2px dashed #cfd3e6;border-radius:12px;background:var(--panel-2);padding:26px 16px;text-align:center;cursor:pointer;transition:.18s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop .ic{font-size:30px;line-height:1;color:var(--accent-2)}
+.drop .t{margin-top:9px;font-size:13.5px;font-weight:600}
+.drop .s{margin-top:4px;font-size:11.5px;color:var(--tx-3);line-height:1.7}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--tx);font-size:12.5px;cursor:pointer;transition:.15s}
+.btn:hover{border-color:var(--accent-2);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#5b4bd6;color:#fff}
+.btn.sm{padding:5px 10px;font-size:11.5px;border-radius:7px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.opts{margin-top:14px;border-top:1px solid var(--line-2);padding-top:13px}
+.opts label{display:block;font-size:11.5px;color:var(--tx-2);margin-bottom:7px;font-weight:600}
+.seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;padding:6px 4px;font-size:11.5px;color:var(--tx-2);border-radius:6px;cursor:pointer;white-space:nowrap}
+.seg button.on{background:#fff;color:var(--accent);font-weight:650;box-shadow:0 1px 4px rgba(30,35,70,.1)}
+.filelist{margin-top:12px;display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto}
+.fileitem{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:11.5px;cursor:pointer;background:#fff}
+.fileitem.on{border-color:var(--accent-2);background:var(--accent-soft)}
+.fileitem .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fileitem .sz{color:var(--tx-3);font-size:10.5px}
+.preview{margin-top:14px;text-align:center}
+.preview img{max-width:100%;max-height:240px;border-radius:9px;border:1px solid var(--line);background:#f0f1f5}
+.thumb-empty{font-size:11.5px;color:var(--tx-3)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 12px;overflow-x:auto;background:var(--panel);border-radius:14px 14px 0 0}
+.tabs button{border:0;background:transparent;padding:13px 15px;font-size:12.5px;color:var(--tx-2);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button:hover{color:var(--accent)}
+.tabs button.on{color:var(--accent);font-weight:650;border-bottom-color:var(--accent)}
+.panel{display:none;padding:18px}
+.panel.on{display:block}
+.empty{text-align:center;padding:64px 20px;color:var(--tx-3)}
+.empty .ic{font-size:38px;opacity:.5}
+.empty .t{margin-top:10px;font-size:14px;font-weight:600;color:var(--tx-2)}
+.empty .s{margin-top:6px;font-size:12px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;font-size:11.5px;font-weight:600;border:1px solid transparent}
+.badge.ok{background:var(--green-soft);color:var(--green);border-color:#c5e9d6}
+.badge.info{background:var(--cyan-soft);color:var(--cyan);border-color:#c3e9ee}
+.badge.warn{background:var(--amber-soft);color:var(--amber);border-color:#f3ddb4}
+.badge.err{background:var(--red-soft);color:var(--red);border-color:#f5cdc9}
+.badge.mute{background:#f1f2f7;color:var(--tx-2);border-color:var(--line)}
+.notice{padding:11px 13px;border-radius:9px;font-size:12px;line-height:1.7;margin-bottom:14px;background:var(--accent-soft);color:#4a3b9e;border:1px solid #ded6ff}
+.notice.warn{background:var(--amber-soft);color:#8a5708;border-color:#f3ddb4}
+.notice.err{background:var(--red-soft);color:#9c3126;border-color:#f5cdc9}
+.notice.info{background:var(--cyan-soft);color:#0b7180;border-color:#c3e9ee}
+.grid-sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:18px}
+.sum-item{background:var(--panel-2);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;min-width:0}
+.sum-item .k{font-size:10.5px;color:var(--tx-3);letter-spacing:.3px;text-transform:uppercase}
+.sum-item .v{font-size:13px;font-weight:600;margin-top:3px;word-break:break-word;font-family:var(--mono)}
+.group{margin-bottom:16px;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#fff}
+.group-h{padding:9px 13px;background:var(--panel-2);border-bottom:1px solid var(--line-2);display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650}
+.group-h .cnt{margin-left:auto;font-size:10.5px;color:var(--tx-3);font-weight:500}
+.group-body{padding:6px 13px 11px}
+.kv{display:grid;grid-template-columns:minmax(150px,32%) minmax(0,1fr);gap:0;border-bottom:1px dashed var(--line-2);padding:7px 0;align-items:start}
+.kv:last-child{border-bottom:0}
+.kv .k{font-size:11.5px;color:var(--tx-2);font-family:var(--mono);word-break:break-all;padding-right:10px}
+.kv .k small{display:block;font-family:var(--sans);color:var(--tx-3);font-size:10.5px;margin-top:1px}
+.kv .v{font-size:12px;font-family:var(--mono);word-break:break-word;white-space:pre-wrap;color:#28304a}
+.kv .v.bool{color:var(--accent);font-weight:600}
+.kv .v.null{color:var(--tx-3);font-style:italic}
+.kv .v.long{white-space:pre-wrap;font-family:var(--sans);line-height:1.75;background:var(--panel-2);padding:8px 10px;border-radius:7px;border:1px solid var(--line-2)}
+.kv .v .cp{float:right;font-size:10.5px;color:var(--accent);cursor:pointer;font-family:var(--sans);font-weight:600;margin-left:8px}
+.kv .v .cp:hover{text-decoration:underline}
+.chars{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.char{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--panel-2)}
+.char .h{font-size:10.5px;color:var(--tx-3);display:flex;gap:8px;align-items:center}
+.char .h b{color:var(--accent);font-size:11px}
+.char .c{font-size:12px;margin-top:5px;white-space:pre-wrap;word-break:break-word;line-height:1.7}
+.char .pts{font-size:10.5px;color:var(--tx-3);font-family:var(--mono);margin-top:5px}
+.rawbox{background:#1d2233;color:#dfe4f5;border-radius:9px;padding:13px;font-family:var(--mono);font-size:11.5px;line-height:1.65;white-space:pre-wrap;word-break:break-all;max-height:430px;overflow:auto;border:1px solid #2c3350}
+.rawbox.light{background:var(--panel-2);color:var(--tx);border-color:var(--line)}
+.chunk{border:1px solid var(--line);border-radius:9px;margin-bottom:8px;overflow:hidden}
+.chunk-h{padding:8px 11px;background:var(--panel-2);display:flex;gap:9px;align-items:center;font-size:11.5px;cursor:pointer}
+.chunk-h .ty{font-family:var(--mono);font-size:10.5px;color:var(--tx-3);background:#eceef5;padding:2px 6px;border-radius:5px}
+.chunk-h .kw{font-weight:650;font-family:var(--mono);color:var(--accent)}
+.chunk-h .len{margin-left:auto;color:var(--tx-3);font-size:10.5px}
+.chunk-b{padding:10px 11px;border-top:1px solid var(--line-2);display:none}
+.chunk.open .chunk-b{display:block}
+.chunk-b pre{margin:0;font-family:var(--mono);font-size:11px;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto;color:var(--tx-2)}
+table.cmp{width:100%;border-collapse:collapse;font-size:11.5px}
+table.cmp th,table.cmp td{padding:8px 10px;border-bottom:1px solid var(--line-2);text-align:left;vertical-align:top;word-break:break-word}
+table.cmp th{background:var(--panel-2);color:var(--tx-2);font-weight:600;font-size:11px}
+table.cmp td.k{font-family:var(--mono);color:var(--tx-2);width:26%}
+table.cmp td.a,table.cmp td.b{font-family:var(--mono);width:35%}
+table.cmp tr.diff{background:#fffaf0}
+table.cmp tr.diff td:first-child{color:var(--amber);font-weight:600}
+.gh-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;max-height:330px;overflow:auto;padding-right:4px}
+.gh-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff;display:flex;gap:10px;align-items:flex-start;transition:.15s}
+.gh-item:hover{border-color:var(--accent-2);background:var(--accent-soft)}
+.gh-item.on{border-color:var(--accent);background:var(--accent-soft)}
+.gh-item .ic{font-size:16px;color:var(--accent);margin-top:1px}
+.gh-item .nm{font-size:12.5px;font-weight:650;font-family:var(--mono);word-break:break-all}
+.gh-item .ds{font-size:11px;color:var(--tx-3);margin-top:2px;line-height:1.5}
+.gh-item .tag{margin-left:auto;font-size:10px;padding:2px 7px;border-radius:12px;background:#eceef5;color:var(--tx-2);white-space:nowrap}
+.gh-meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:14px}
+.gh-meta div{background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;padding:7px 10px;font-size:11px;color:var(--tx-3)}
+.gh-meta b{display:block;font-size:13px;color:var(--tx);margin-top:2px}
+.md{font-size:12.5px;line-height:1.8;color:var(--tx-2);word-break:break-word}
+.md h1,.md h2,.md h3{color:var(--tx);margin:16px 0 8px;line-height:1.4}
+.md h1{font-size:17px}.md h2{font-size:15px}.md h3{font-size:13.5px}
+.md code{font-family:var(--mono);background:#eef0f6;padding:1px 5px;border-radius:4px;font-size:11.5px;color:#4a3b9e}
+.md pre{background:#1d2233;color:#dfe4f5;padding:12px;border-radius:8px;overflow:auto;font-size:11.5px;line-height:1.6}
+.md pre code{background:transparent;color:inherit;padding:0}
+.md ul{padding-left:20px;margin:8px 0}
+.md a{word-break:break-all}
+.tree{display:flex;flex-direction:column;gap:2px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:7px;background:var(--panel-2)}
+.tree div{font-size:11.5px;font-family:var(--mono);padding:4px 7px;border-radius:5px;cursor:pointer;color:var(--tx-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree div:hover{background:#e9e6ff;color:var(--accent)}
+.tree div.on{background:var(--accent);color:#fff}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(108,92,231,.25);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.foot{margin-top:22px;text-align:center;font-size:11px;color:var(--tx-3);line-height:1.9}
+.hidden{display:none!important}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:800px){.split{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
+.mini-t{font-size:12px;font-weight:650;margin:0 0 9px;color:var(--tx-2)}
+.modellinks{margin-top:7px;display:flex;flex-wrap:wrap;gap:5px}
+.modellinks a{font-family:var(--sans);font-size:10.5px;line-height:1.5;padding:3px 9px;border-radius:14px;background:var(--accent-soft);color:var(--accent);border:1px solid #ded6ff;text-decoration:none;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.modellinks a:hover{background:#e3dcff;text-decoration:none}
+.modellinks a.hf{background:var(--amber-soft);color:#8a5708;border-color:#f3ddb4}
+.modellinks a.hf:hover{background:#ffe9c9}
+.genbadge{background:var(--cyan-soft);color:var(--cyan);border-color:#c3e9ee}
+.mrow{padding:9px 0;border-bottom:1px dashed var(--line-2);display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px}
+.mrow:last-of-type{border-bottom:0}
+.mtag{font-size:10px;padding:2px 8px;border-radius:12px;background:var(--accent-soft);color:var(--accent);border:1px solid #ded6ff;font-weight:650;white-space:nowrap}
+.mtag.lora{background:var(--cyan-soft);color:var(--cyan);border-color:#c3e9ee}
+.mtag.ti{background:var(--amber-soft);color:var(--amber);border-color:#f3ddb4}
+.mname{font-family:var(--mono);font-size:12.5px;font-weight:650;color:var(--tx);word-break:break-all}
+.mvals{font-size:11.5px;color:var(--tx-2);display:flex;flex-wrap:wrap;gap:3px 14px}
+.mvals code{font-family:var(--mono);color:var(--tx);background:var(--panel-2);border:1px solid var(--line-2);padding:1px 5px;border-radius:4px}
+.mrow .modellinks{flex-basis:100%;margin-top:3px}
+.mnote{font-size:11px;color:var(--tx-3);padding:6px 0}
+.mraw{margin-top:6px;font-size:11.5px;color:var(--tx-3);border-top:1px dashed var(--line-2);padding-top:4px}
+.mraw summary{cursor:pointer;padding:3px 0;user-select:none}
+.mraw summary:hover{color:var(--accent)}
+.mraw[open] summary{margin-bottom:4px}
+.comfytexts{margin-top:16px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);font-size:12px}
+.comfytexts>summary{font-weight:650;color:var(--tx-2)}
+.ctwrap{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ctbox{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px}
+.ctbox summary{cursor:pointer;padding:7px 0;display:flex;flex-direction:column;gap:2px}
+.cthead{font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:600}
+.ctprev{font-size:11px;color:var(--tx-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cttext{border-top:1px dashed var(--line-2);padding:9px 0;font-family:var(--mono);font-size:11.5px;line-height:1.7;white-space:pre-wrap;word-break:break-word;color:var(--tx)}
+/* ------------------------------ 夜间模式 ------------------------------ */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111421; --panel:#1a1f30; --panel-2:#21273b; --line:#333b55; --line-2:#29304a;
+  --tx:#e7eaf5; --tx-2:#a8b0c8; --tx-3:#7c849e;
+  --accent:#a999ff; --accent-2:#bdb0ff; --accent-soft:#2b2650;
+  --cyan:#5ad4e3; --cyan-soft:#153a43;
+  --green:#55c793; --green-soft:#163b2d;
+  --amber:#e5ad55; --amber-soft:#3c3019;
+  --red:#f28477; --red-soft:#432220;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 28px rgba(0,0,0,.26);
+}
+html[data-theme="dark"] .topbar{background:linear-gradient(110deg,#141023 0%,#2c2258 50%,#4b3a94 100%)}
+html[data-theme="dark"] .btn,html[data-theme="dark"] .fileitem,html[data-theme="dark"] .seg button.on,
+html[data-theme="dark"] .group,html[data-theme="dark"] .gh-item{background:var(--panel)}
+html[data-theme="dark"] .seg button.on{box-shadow:0 1px 4px rgba(0,0,0,.4)}
+html[data-theme="dark"] .kv .v{color:var(--tx)}
+html[data-theme="dark"] .badge.mute{background:var(--panel-2)}
+html[data-theme="dark"] .badge.ok{border-color:#245c43}
+html[data-theme="dark"] .badge.info{border-color:#1e5c66}
+html[data-theme="dark"] .badge.warn{border-color:#6b4d1c}
+html[data-theme="dark"] .badge.err{border-color:#6d3530}
+html[data-theme="dark"] .genbadge{border-color:#1e5c66}
+html[data-theme="dark"] .notice{background:var(--accent-soft);color:#cec2ff;border-color:#443a7c}
+html[data-theme="dark"] .notice.warn{background:var(--amber-soft);color:#ecc081;border-color:#6b4d1c}
+html[data-theme="dark"] .notice.err{background:var(--red-soft);color:#f6aaa1;border-color:#6d3530}
+html[data-theme="dark"] .notice.info{background:var(--cyan-soft);color:#8fdfea;border-color:#1e5c66}
+html[data-theme="dark"] .drop{border-color:var(--line)}
+html[data-theme="dark"] .preview img{background:var(--panel-2)}
+html[data-theme="dark"] .chunk-h .ty,html[data-theme="dark"] .gh-item .tag,html[data-theme="dark"] .md code{background:#2c3350;color:#cec2ff}
+html[data-theme="dark"] .tree div:hover{background:#332c60;color:var(--accent)}
+html[data-theme="dark"] table.cmp tr.diff{background:#332b18}
+html[data-theme="dark"] .modellinks a{background:var(--accent-soft);color:var(--accent);border-color:#443a7c}
+html[data-theme="dark"] .modellinks a:hover{background:#3b3268}
+html[data-theme="dark"] .mtag{border-color:#443a7c}
+html[data-theme="dark"] .mtag.lora{border-color:#1e5c66}
+html[data-theme="dark"] .mtag.ti{border-color:#6b4d1c}
+html[data-theme="dark"] .modellinks a.hf{background:var(--amber-soft);color:#ecc081;border-color:#6b4d1c}
+html[data-theme="dark"] .modellinks a.hf:hover{background:#4c3c1f}
+html[data-theme="dark"] .rawbox,html[data-theme="dark"] .md pre{background:#0d1020;border-color:#2c3350}
+html[data-theme="dark"] .rawbox.light{background:var(--panel-2);color:var(--tx);border-color:var(--line)}
+html[data-theme="dark"] #ghInput{background:var(--panel);color:var(--tx);border-color:var(--line)}
+html[data-theme="dark"] .btn.primary{background:var(--accent);border-color:var(--accent);color:#17122c}
+html[data-theme="dark"] .btn.primary:hover{background:#9182f2;color:#17122c}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-in">
+    <div class="logo">◈</div>
+    <div class="title-wrap">
+      <h1>图片元数据解析</h1>
+      <p>完整数据 · 隐层数据 · 参数分类 · 生成工具与模型信息</p>
+    </div>
+    <div class="topbar-right">
+      <span class="tb-chip">纯前端 · 图片不上传</span>
+      <span class="tb-chip" id="capChip">DecompressionStream 检测中…</span>
+      <button class="tb-btn" id="themeBtn" title="切换白天 / 夜间模式">☾ 夜间</button>
+      <button class="tb-btn" id="aboutBtn">格式说明</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- 左侧 -->
+  <div class="left">
+    <div class="card">
+      <div class="card-h"><h2>① 选择图片</h2><span class="sub">支持 PNG / WebP 等</span></div>
+      <div class="card-b">
+        <div class="drop" id="drop">
+          <div class="ic">⬇</div>
+          <div class="t">拖放图片到这里，或点击选择</div>
+          <div class="s">也支持 Ctrl+V 粘贴剪贴板图片<br>可一次选择多张，逐张切换查看</div>
+        </div>
+        <input type="file" id="fileInput" accept="image/*,.png,.webp,.jpg,.jpeg" multiple class="hidden">
+        <div class="row" style="margin-top:11px">
+          <button class="btn primary sm" id="pickBtn">选择文件</button>
+          <button class="btn sm" id="clearBtn">清空</button>
+        </div>
+        <div class="opts">
+          <label>读取范围</label>
+          <div class="seg" id="modeSeg">
+            <button data-m="auto" class="on">自动（两者都读）</button>
+            <button data-m="text">仅完整数据</button>
+            <button data-m="stealth">仅隐层数据</button>
+          </div>
+        </div>
+        <div class="filelist" id="fileList"></div>
+        <div class="preview" id="preview"><div class="thumb-empty">尚无预览</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h2>解析状态</h2></div>
+      <div class="card-b" id="statusBox" style="font-size:12px;color:var(--tx-3)">等待载入图片…</div>
+    </div>
+  </div>
+
+  <!-- 右侧 -->
+  <div class="card" style="min-height:600px">
+    <div class="tabs" id="tabs">
+      <button data-t="overview" class="on">概览与参数分类</button>
+      <button data-t="raw">原始数据</button>
+      <button data-t="diag">隐写诊断 / 对比</button>
+      <button data-t="github">GitHub 项目与仓库</button>
+    </div>
+
+    <div class="panel on" id="p-overview">
+      <div class="empty" id="ovEmpty"><div class="ic">◇</div><div class="t">还没有读取任何图片</div><div class="s">从左侧选择一张图片，工具会自动解析明文元数据与像素隐写数据</div></div>
+      <div id="ovContent" class="hidden"></div>
+    </div>
+
+    <div class="panel" id="p-raw"><div class="empty"><div class="ic">◇</div><div class="t">等待数据</div><div class="s">这里会列出原始 PNG 文本块、Comment JSON 与隐写解压后的原始内容</div></div></div>
+    <div class="panel" id="p-diag"><div class="empty"><div class="ic">◇</div><div class="t">等待数据</div><div class="s">这里展示隐写载体的技术细节，以及明文 / 隐层参数的逐字段对比</div></div></div>
+
+    <div class="panel" id="p-github">
+      <div class="notice info">通过 GitHub 公开 API 读取相关项目的 README、文件树和源码；若网络受限，可查看下方「离线格式速查」。</div>
+      <div class="row" style="margin-bottom:14px">
+        <input id="ghInput" placeholder="输入 owner/repo 或 GitHub 链接，如 NovelAI/novelai-image-metadata" style="flex:1;min-width:220px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;font-size:12.5px;font-family:var(--mono);outline:none">
+        <button class="btn primary sm" id="ghGo">读取仓库</button>
+        <button class="btn sm" id="ghSearch">搜索相关项目</button>
+      </div>
+      <p class="mini-t">内置相关仓库</p>
+      <div class="gh-list" id="ghList"></div>
+      <div id="ghResult"></div>
+      <div style="margin-top:22px;border-top:1px solid var(--line);padding-top:16px">
+        <p class="mini-t">离线格式速查 · 依据官方元数据仓库</p>
+        <div id="ghOffline"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  所有解析均在本机浏览器内完成，图片不会上传到任何服务器 · 仅 GitHub 面板会发起对外网络请求<br>
+  参考：NovelAI/novelai-image-metadata · AUTOMATIC1111/stable-diffusion-webui · sd-parsers
+</div>
+
+<script>
+"use strict";
+/* ==========================================================================
+   图片元数据解析
+   - PNG 文本块: tEXt / zTXt / iTXt
+   - 隐写载体: stealth_pngcomp / stealth_pnginfo / stealth_rgbcomp / stealth_rgbinfo
+   ========================================================================== */
+
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TD = new TextDecoder('utf-8');
+const TDL1 = new TextDecoder('latin1');
+const TE = new TextEncoder();
+const bytesToStr = (b, enc) => (enc === 'latin1' ? TDL1 : TD).decode(b);
+const fmtSize = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1) + ' KB' : (n/1048576).toFixed(2) + ' MB';
+
+function decompress(bytes, format) {
+  if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('浏览器不支持 DecompressionStream，请使用 Chrome / Edge / Firefox 113+'));
+  const ds = new DecompressionStream(format);
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Response(stream).arrayBuffer().then(b => new Uint8Array(b));
+}
+const inflateZlib = b => decompress(b, 'deflate');
+const gunzip = b => decompress(b, 'gzip');
+
+/* ------------------------- PNG chunk 解析 ------------------------- */
+async function parsePNG(buf) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const SIG = [137,80,78,71,13,10,26,10];
+  if (buf.length < 8 || SIG.some((v,i) => buf[i] !== v)) throw new Error('不是有效的 PNG 文件（签名不匹配）');
+  const out = { chunks: [], text: new Map(), idat: [], palette: null, trns: null, header: null, ok: true };
+  let p = 8;
+  while (p + 8 <= buf.length) {
+    const len = dv.getUint32(p);
+    const type = String.fromCharCode(buf[p+4],buf[p+5],buf[p+6],buf[p+7]);
+    const start = p + 8;
+    if (start + len + 4 > buf.length) break;
+    const data = buf.subarray(start, start + len);
+    const rec = { type, len, offset: p, data };
+    out.chunks.push(rec);
+    if (type === 'IHDR' && len >= 13) {
+      out.header = { width: dv.getUint32(start), height: dv.getUint32(start+4), bitDepth: data[8],
+        colorType: data[9], compression: data[10], filter: data[11], interlace: data[12] };
+    } else if (type === 'IDAT') out.idat.push(data);
+    else if (type === 'PLTE') out.palette = data.slice();
+    else if (type === 'tRNS') out.trns = data.slice();
+    else if (type === 'tEXt') {
+      const z = data.indexOf(0);
+      if (z >= 0) { rec.keyword = TDL1.decode(data.subarray(0,z)); rec.text = TDL1.decode(data.subarray(z+1)); rec.encoding='latin1'; }
+    } else if (type === 'zTXt') {
+      const z = data.indexOf(0);
+      if (z >= 0) {
+        rec.keyword = TDL1.decode(data.subarray(0,z)); rec.encoding='latin1'; rec.compressed = true;
+        try { rec.text = TDL1.decode(await inflateZlib(data.subarray(z+2))); } catch(e) { rec.text = '[zTXt 解压失败: '+e.message+']'; }
+      }
+    } else if (type === 'iTXt') {
+      let z = data.indexOf(0);
+      if (z >= 0) {
+        rec.keyword = TDL1.decode(data.subarray(0,z)); rec.encoding='utf-8';
+        const flag = data[z+1], method = data[z+2];
+        let q = z+3, parts = [];
+        for (let i=0;i<2;i++) { const e = data.indexOf(0,q); if (e<0) break; parts.push(TD.decode(data.subarray(q,e))); q=e+1; }
+        rec.language = parts[0]||''; rec.translated = parts[1]||'';
+        let body = data.subarray(q);
+        if (flag === 1) { rec.compressed = true; try { body = await inflateZlib(body); } catch(e){ rec.text='[iTXt 解压失败: '+e.message+']'; body=null; } }
+        if (body) rec.text = TD.decode(body);
+      }
+    }
+    if (rec.keyword != null && rec.text != null) out.text.set(rec.keyword, rec.text);
+    p = start + len + 4;
+    if (type === 'IEND') break;
+  }
+  return out;
+}
+
+/* ---------------------- 纯 JS PNG 像素解码 ---------------------- */
+function paeth(a,b,c){ const p=a+b-c, pa=Math.abs(p-a), pb=Math.abs(p-b), pc=Math.abs(p-c); return pa<=pb&&pa<=pc?a:(pb<=pc?b:c); }
+const CH = {0:1,2:3,3:1,4:2,6:4};
+
+async function decodePNGPixels(png) {
+  const h = png.header;
+  if (!h) throw new Error('缺少 IHDR');
+  if (h.interlace !== 0) throw new Error('交错 PNG（Adam7）请改用 canvas 解码');
+  if (h.bitDepth !== 8) throw new Error('仅支持 8-bit 位深的无损解码（当前 '+h.bitDepth+'）');
+  const ch = CH[h.colorType];
+  if (!ch) throw new Error('未知颜色类型 '+h.colorType);
+  if (!png.idat.length) throw new Error('缺少 IDAT');
+  let raw;
+  if (png.idat.length === 1) raw = await inflateZlib(png.idat[0]);
+  else { let a=0; png.idat.forEach(x=>a+=x.length); const all=new Uint8Array(a); let o=0; png.idat.forEach(x=>{all.set(x,o);o+=x.length}); raw = await inflateZlib(all); }
+  const w = h.width, ht = h.height, stride = w*ch;
+  if (raw.length < ht*(stride+1)) throw new Error('像素数据长度不足');
+  const rows = new Uint8Array(ht*stride);
+  let pos = 0;
+  for (let y=0; y<ht; y++) {
+    const ft = raw[pos++];
+    const cur = rows.subarray(y*stride, (y+1)*stride);
+    const prev = y>0 ? rows.subarray((y-1)*stride, y*stride) : null;
+    for (let x=0; x<stride; x++) {
+      const rv = raw[pos++];
+      const a = x>=ch ? cur[x-ch] : 0;
+      const b = prev ? prev[x] : 0;
+      const c = (prev && x>=ch) ? prev[x-ch] : 0;
+      let add = 0;
+      if (ft===1) add=a; else if (ft===2) add=b; else if (ft===3) add=(a+b)>>1; else if (ft===4) add=paeth(a,b,c);
+      else if (ft!==0) throw new Error('未知 PNG 过滤器 '+ft);
+      cur[x] = (rv + add) & 0xff;
+    }
+  }
+  const rgba = new Uint8ClampedArray(w*ht*4);
+  const pal = png.palette, trns = png.trns;
+  for (let i=0, j=0; i<stride*ht; i+=ch, j+=4) {
+    let r,g,b,a=255;
+    if (h.colorType===6){ r=rows[i];g=rows[i+1];b=rows[i+2];a=rows[i+3]; }
+    else if (h.colorType===2){ r=rows[i];g=rows[i+1];b=rows[i+2]; }
+    else if (h.colorType===4){ r=g=b=rows[i]; a=rows[i+1]; }
+    else if (h.colorType===0){ r=g=b=rows[i]; }
+    else if (h.colorType===3){ const k=rows[i]*3; r=pal?pal[k]:0; g=pal?pal[k+1]:0; b=pal?pal[k+2]:0; a=trns&&rows[i]<trns.length?trns[rows[i]]:255; }
+    rgba[j]=r; rgba[j+1]=g; rgba[j+2]=b; rgba[j+3]=a;
+  }
+  return { data:rgba, width:w, height:ht, source:'PNG 原始字节',
+    nativeHasAlpha: h.colorType===4||h.colorType===6||(h.colorType===3&&!!trns),
+    colorType:h.colorType, bitDepth:h.bitDepth, interlace:h.interlace };
+}
+
+/* ------------------------- Canvas 像素解码 ------------------------- */
+async function decodeViaCanvas(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { colorSpaceConversion:'none', premultiplyAlpha:'none' }); }
+  catch(e){ bmp = await createImageBitmap(file); }
+  const cv = document.createElement('canvas');
+  cv.width = bmp.width; cv.height = bmp.height;
+  const ctx = cv.getContext('2d', { willReadFrequently:true, alpha:true });
+  if (!ctx) { bmp.close && bmp.close(); throw new Error('无法创建 2D canvas 上下文'); }
+  ctx.drawImage(bmp, 0, 0);
+  const img = ctx.getImageData(0,0,bmp.width,bmp.height);
+  bmp.close && bmp.close();
+  return { data: img.data, width:bmp.width, height:bmp.height, source:'Canvas 解码', nativeHasAlpha:true, colorType:null };
+}
+
+/* --------------------------- LSB 隐写读取 --------------------------- */
+const MAGICS = ['stealth_pngcomp','stealth_pnginfo','stealth_rgbcomp','stealth_rgbinfo'];
+
+function makeBitReader(px, mode, order) {
+  const d = px.data, w = px.width, h = px.height;
+  const total = mode==='alpha' ? w*h : w*h*3;
+  let bit = 0;
+  function nextBit(){
+    if (bit >= total) return null;
+    const n = bit++;
+    let x,y,idx;
+    if (mode === 'alpha') {
+      if (order==='column'){ x = Math.floor(n/h); y = n%h; } else { y = Math.floor(n/w); x = n%w; }
+      idx = (y*w+x)*4 + 3;
+      return d[idx] & 1;
+    }
+    const pi = Math.floor(n/3), sub = n%3;
+    if (order==='column'){ x = Math.floor(pi/h); y = pi%h; } else { y = Math.floor(pi/w); x = pi%w; }
+    idx = (y*w+x)*4 + sub;
+    return d[idx] & 1;
+  }
+  function nextByte(){ let v=0; for(let i=0;i<8;i++){ const b=nextBit(); if(b===null) return null; v=(v<<1)|b; } return v; }
+  function nextBytes(n){ const o=new Uint8Array(n); for(let i=0;i<n;i++){ const b=nextByte(); if(b===null) return null; o[i]=b; } return o; }
+  return { nextByte, nextBytes, total, used:()=>bit };
+}
+
+function tryReadStealth(px, mode, order) {
+  const r = makeBitReader(px, mode, order);
+  const head = r.nextBytes(15);
+  if (!head) return null;
+  const magic = String.fromCharCode.apply(null, head);
+  if (!MAGICS.includes(magic)) return null;
+  const lb = r.nextBytes(4);
+  if (!lb) return null;
+  const bits = ((lb[0]<<24)|(lb[1]<<16)|(lb[2]<<8)|lb[3]) >>> 0;
+  if (!bits || bits % 8 !== 0) return { magic, error:'长度字段无效 ('+bits+' bits)' };
+  const n = bits/8;
+  if (n > 16*1024*1024) return { magic, error:'载荷过大：'+fmtSize(n) };
+  if ((19+n)*8 > r.total) return { magic, error:'载荷长度超出像素容量（需要 '+fmtSize(n)+'，容量 '+fmtSize(Math.floor(r.total/8)-19)+'）' };
+  const payload = r.nextBytes(n);
+  if (!payload) return { magic, error:'读取载荷时像素不足' };
+  const compressed = magic.endsWith('comp');
+  let fec = null;
+  const fl = r.nextBytes(4);
+  if (fl) { const v=((fl[0]<<24)|(fl[1]<<16)|(fl[2]<<8)|fl[3])>>>0; fec = v===0xffffffff ? '无 FEC（0xFFFFFFFF）' : (v%8===0 ? 'FEC 数据 '+fmtSize(v/8) : 'FEC 长度异常 '+v); }
+  return { magic, mode, order, compressed, bits, payloadBytes:n, payload, fec,
+    usedBits:r.used(), capacityBits:r.total, ratio:(r.used()/r.total*100).toFixed(2) };
+}
+
+async function parseStealthResult(s) {
+  let bytes = s.payload, text;
+  if (s.compressed) {
+    try { bytes = await gunzip(s.payload); }
+    catch(e){ return { kind:'error', error:'gzip 解压失败：'+e.message }; }
+  }
+  text = TD.decode(bytes);
+  let obj = null;
+  try { const t = JSON.parse(text); if (t && typeof t==='object') obj = t; } catch(e) {}
+  if (obj) {
+    const d = Object.assign({}, obj);
+    if (typeof d.Comment === 'string') { try { d.Comment = JSON.parse(d.Comment); } catch(e){} }
+    return { kind:'json', data:d, rawText:text, rawBytes:bytes };
+  }
+  return { kind:'infotext', data:parseInfotext(text), rawText:text, rawBytes:bytes };
+}
+
+function parseInfotext(text) {
+  // AUTOMATIC1111 / Forge / SD.Next / Fooocus(A1111 方案) / Civitai 风格 infotext
+  const out = {};
+  const lines = String(text).split('\n');
+  let pIdx = -1;
+  for (let i = lines.length-1; i>=0; i--) {
+    if (/(?:Steps|Sampler|CFG scale):/i.test(lines[i]) && /,\s*[A-Za-z][^:]*:\s/.test(lines[i])) { pIdx=i; break; }
+  }
+  if (pIdx < 0) {
+    // Easy Diffusion / SwarmUI 等逐行 key: value 退化格式
+    lines.forEach(L=>{ const m=L.match(/^([A-Za-z][^:]{0,60}):\s*(.*)$/); if(m) out[m[1].trim()]=m[2].trim(); });
+    if (out.Prompt && !out.prompt) { out.prompt=out.Prompt; delete out.Prompt; }
+    if (out['Negative Prompt'] && !out.uc) { out.uc=out['Negative Prompt']; delete out['Negative Prompt']; }
+    return out;
+  }
+  const before = lines.slice(0,pIdx).filter(x=>x.trim()!=='');
+  if (before.length) out.prompt = before[0];
+  const ni = before.findIndex(x=>/^Negative prompt:/i.test(x));
+  if (ni>=0) out.uc = before.slice(ni).join('\n').replace(/^Negative prompt:\s*/i,'');
+  else if (before.length>1) out['_extra_lines'] = before.slice(1).join('\n');
+  // 先保护引号里的逗号（Lora hashes / TI hashes 的值）
+  const quotes=[];
+  const masked = lines[pIdx].replace(/"([^"]*)"/g, (m,c)=>{ quotes.push(c); return '\u0001Q'+(quotes.length-1)+'\u0001'; });
+  const re = /(?:^|,\s*)([A-Za-z][A-Za-z0-9 _+\-\/()]*?):\s*/g;
+  const hits=[]; let m;
+  while((m=re.exec(masked))!==null) hits.push({key:m[1].trim(), start:m.index+m[0].length, kstart:m.index});
+  for (let i=0;i<hits.length;i++) {
+    const end = i+1<hits.length ? hits[i+1].kstart : masked.length;
+    let v = masked.slice(hits[i].start,end).replace(/,\s*$/,'').trim();
+    v = v.replace(/\u0001Q(\d+)\u0001/g,(x,j)=>'"'+quotes[+j]+'"');
+    out[hits[i].key]=v;
+  }
+  return out;
+}
+
+function parseHashList(s) {
+  // 'Lora hashes: "name: abc12345, name2: def67890"' → [{name,hash}]
+  const out=[];
+  String(s).replace(/^"|"$/g,'').split(/,\s*/).forEach(part=>{
+    const m=part.match(/^\s*["']?(.+?)["']?\s*:\s*([0-9a-f]{6,64})\s*$/i);
+    if(m) out.push({name:m[1].trim(), hash:m[2]});
+  });
+  return out;
+}
+
+/* ------------------ EXIF / XMP / 非 PNG 容器 ------------------ */
+const EXIF_TAGS = {0x010e:'ImageDescription',0x010f:'Make',0x0110:'Model',0x0131:'Software',0x013b:'Artist',
+  0x8298:'Copyright',0x9003:'DateTimeOriginal',0x9004:'CreateDate',0x9286:'UserComment',0x927c:'MakerNote',0xa420:'ImageUniqueID'};
+const EXIF_PTR = {0x8769:1,0x8825:1,0xa005:1};
+function decodeTextBytes(raw) {
+  let end=raw.length; while(end>0 && raw[end-1]===0) end--;
+  try { return new TextDecoder('utf-8',{fatal:true}).decode(raw.subarray(0,end)); }
+  catch(e) { let s=''; for(let i=0;i<end;i++) s+=String.fromCharCode(raw[i]); return s; }
+}
+function parseEXIF(bytes) {
+  const out={};
+  if(!bytes || bytes.length<8) return out;
+  let p=0;
+  if(bytes.length>6 && String.fromCharCode(bytes[0],bytes[1],bytes[2],bytes[3],bytes[4])==='Exif') p=6;
+  if(bytes.length-p<8) return out;
+  let dv;
+  try { dv=new DataView(bytes.buffer, bytes.byteOffset+p, bytes.byteLength-p); } catch(e){ return out; }
+  const b0=dv.getUint16(0); const le = b0===0x4949; if(!le && b0!==0x4d4d) return out;
+  if(dv.getUint16(2,le)!==42) return out;
+  const SIZES={1:1,2:1,3:2,4:4,5:8,6:1,7:1,8:2,9:4,10:8,11:4,12:8};
+  function readIFD(off,depth){
+    if(depth>3 || off+2>dv.byteLength) return;
+    const n=Math.min(dv.getUint16(off,le),512);
+    for(let i=0;i<n;i++){
+      const e=off+2+i*12; if(e+12>dv.byteLength) break;
+      const tag=dv.getUint16(e,le), type=dv.getUint16(e+2,le), cnt=dv.getUint32(e+4,le);
+      if(EXIF_PTR[tag]) { readIFD(dv.getUint32(e+8,le),depth+1); continue; }
+      const name=EXIF_TAGS[tag]; if(!name || cnt>200000) continue;
+      const sz=(SIZES[type]||1)*cnt;
+      const vo = sz<=4 ? e+8 : dv.getUint32(e+8,le);
+      if(vo+sz>dv.byteLength) continue;
+      const raw=bytes.subarray(p+vo,p+vo+sz);
+      if(name==='UserComment') {
+        const enc=String.fromCharCode.apply(null, raw.subarray(0,Math.min(8,raw.length)));
+        const body=raw.subarray(8);
+        if(/^UNICODE/.test(enc)) {
+          let s=''; const u=new DataView(body.buffer,body.byteOffset,body.byteLength);
+          for(let j=0;j+1<body.length;j+=2){ const c=u.getUint16(j,le); if(c===0) break; s+=String.fromCharCode(c); }
+          out.UserComment=s;
+        } else out.UserComment=decodeTextBytes(body);
+      } else if(type===2||type===7||type===1) out[name]=decodeTextBytes(raw);
+      else if(type===3) out[name]=dv.getUint16(e+8,le);
+      else if(type===4||type===9) out[name]=dv.getUint32(e+8,le);
+    }
+  }
+  try { readIFD(dv.getUint32(4,le),0); } catch(e){}
+  return out;
+}
+function xmpDec(s){ return String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&amp;/g,'&'); }
+function parseXMP(text) {
+  const out={};
+  if(!text) return out;
+  let m = text.match(/<dc:description[^>]*>([\s\S]*?)<\/dc:description>/i);
+  if(!m) m = text.match(/<rdf:li[^>]*xml:lang="x-default"[^>]*>([\s\S]*?)<\/rdf:li>/i);
+  if(m) { const s=xmpDec(m[1].replace(/<[^>]+>/g,' ')).trim(); if(s) out.Description=s; }
+  if(!out.Description) { m=text.match(/dc:description="([^"]*)"/i); if(m) out.Description=xmpDec(m[1]); }
+  m=text.match(/xmp:CreatorTool="([^"]*)"/i) || text.match(/<xmp:CreatorTool>([^<]*)</i); if(m) out.CreatorTool=xmpDec(m[1]);
+  m=text.match(/<dc:title[^>]*>([\s\S]*?)<\/dc:title>/i); if(m) out.Title=xmpDec(m[1].replace(/<[^>]+>/g,' ')).trim();
+  m=text.match(/<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/i); if(m) out.Creator=xmpDec(m[1].replace(/<[^>]+>/g,' ')).trim();
+  if(/trainedAlgorithmicMedia/i.test(text)) out.DigitalSourceType='trainedAlgorithmicMedia';
+  return out;
+}
+function extractLooseMetadata(buf) {
+  // JPEG APP1(EXIF/XMP)/COM 与 WebP RIFF EXIF/XMP 块
+  const exif={}, xmp={}, comments=[];
+  try {
+    if(buf.length>4 && buf[0]===0xff && buf[1]===0xd8) {
+      let p=2;
+      while(p+4<buf.length) {
+        if(buf[p]!==0xff) { p++; continue; }
+        const mk=buf[p+1]; if(mk===0xda||mk===0xd9) break;
+        const len=(buf[p+2]<<8)|buf[p+3]; const d=buf.subarray(p+4,p+2+len);
+        if(mk===0xe1) {
+          if(d.length>6 && String.fromCharCode(d[0],d[1],d[2],d[3],d[4])==='Exif') Object.assign(exif,parseEXIF(d));
+          else if(/xap\/1\.0/.test(String.fromCharCode.apply(null,d.subarray(0,40)))) Object.assign(xmp,parseXMP(decodeTextBytes(d)));
+        } else if(mk===0xfe) comments.push(decodeTextBytes(d));
+        p += 2+len;
+      }
+    } else if(buf.length>12 && String.fromCharCode(buf[0],buf[1],buf[2],buf[3])==='RIFF') {
+      let p=12;
+      while(p+8<buf.length) {
+        const four=String.fromCharCode(buf[p],buf[p+1],buf[p+2],buf[p+3]);
+        const sz=buf[p+4]+(buf[p+5]<<8)+(buf[p+6]<<16)+((buf[p+7]<<24)>>>0);
+        if(!isFinite(sz)||sz<0||p+8+sz>buf.length) break;
+        const d=buf.subarray(p+8,p+8+sz);
+        if(four==='EXIF') Object.assign(exif,parseEXIF(d));
+        else if(four==='XMP ') Object.assign(xmp,parseXMP(decodeTextBytes(d)));
+        p += 8+sz+(sz%2);
+      }
+    }
+  } catch(e){}
+  if(comments.length) exif.JPEGComment=comments.join('\n');
+  return {exif,xmp,comments};
+}
+
+/* ------------------ 各软件格式解析器（参考 sd-parsers / @enslo/sd-metadata） ------------------ */
+function parseComfyUI(promptText) {
+  let graph; try { graph=JSON.parse(promptText); } catch(e){ return {}; }
+  if(!graph || typeof graph!=='object' || Array.isArray(graph)) return {};
+  const nodes=Object.entries(graph).map(([id,n])=>({id, ct:(n&&n.class_type)||'', inputs:(n&&n.inputs)||{}, meta:(n&&n._meta)||{}}));
+  if(!nodes.length || !nodes.some(n=>/CLIPTextEncode|KSampler|CheckpointLoader|LoraLoader|EmptyLatentImage|VAELoader|UNETLoader/i.test(n.ct))) return {};
+  const f={}; const put=(k,v)=>{ if(v!=null && typeof v!=='object' && !(k in f)) f[k]=v; };
+  const TEXT_CT=/CLIPTextEncode|ImpactWildcard|WildcardEncode|WildcardProcessor|Combiner|TextEncode|StringLiteral|PrimitiveNode/i;
+  const textNodes=nodes.filter(n=>TEXT_CT.test(n.ct) && typeof n.inputs.text==='string' && n.inputs.text.trim());
+  const ckpt=nodes.find(n=>/CheckpointLoader|UNETLoader|CheckpointLoaderSimple/i.test(n.ct));
+  if(ckpt) { const v=ckpt.inputs.ckpt_name||ckpt.inputs.unet_name||ckpt.inputs.model_name; if(typeof v==='string') put('comfy.checkpoint',v); }
+  nodes.filter(n=>/loraloader|fluxblockloraloader|loraloadermodelonly/i.test(n.ct)).forEach((n,i)=>{
+    const nm=n.inputs.lora_name||n.inputs.lora||n.inputs.model_name;
+    if(typeof nm==='string') put('lora.'+i+'.name',nm);
+    if(n.inputs.strength_model!=null) put('lora.'+i+'.strength_model',n.inputs.strength_model);
+    if(n.inputs.strength_clip!=null) put('lora.'+i+'.strength_clip',n.inputs.strength_clip);
+    if(n.inputs.strength!=null) put('lora.'+i+'.strength',n.inputs.strength);
+    if(typeof n.inputs.hash==='string') put('lora.'+i+'.hash',n.inputs.hash);
+  });
+  function resolveNode(v,depth){
+    if(Array.isArray(v) && v.length===2 && (typeof v[0]==='string'||typeof v[0]==='number') && typeof v[1]==='number') {
+      if(depth>6) return null;
+      const t=nodes.find(n=>String(n.id)===String(v[0])); if(!t) return null;
+      if(TEXT_CT.test(t.ct)) return t;
+      return resolveNode(t.inputs.text||t.inputs.positive||t.inputs.negative||t.inputs.model||t.inputs.clip,depth+1);
+    }
+    return null;
+  }
+  const ks=nodes.find(n=>/KSampler|SamplerCustom|SamplerCustomAdvanced/i.test(n.ct));
+  let posNode=null, negNode=null;
+  if(ks) {
+    const I=ks.inputs, map={seed:'seed',steps:'steps',cfg:'scale',sampler_name:'sampler',scheduler:'noise_schedule',denoise:'strength'};
+    Object.keys(map).forEach(a=>{ if(I[a]!=null && typeof I[a]!=='object') put(map[a],I[a]); });
+    posNode=resolveNode(I.positive,0); negNode=resolveNode(I.negative,0);
+    if(posNode) put('prompt',posNode.inputs.text);
+    if(negNode) put('uc',negNode.inputs.text);
+  }
+  // 已明确作用的文本框直接展示；其余全部收集，由界面折叠后按需展开
+  const roles=new Map();
+  if(posNode) roles.set(String(posNode.id),'positive');
+  if(negNode) roles.set(String(negNode.id),'negative');
+  textNodes.forEach(n=>{
+    if(roles.has(String(n.id))) return;
+    const title=String((n.meta&&n.meta.title)||n.inputs.title||'');
+    if(/negative|\bneg\b|负面|反向/i.test(title)) roles.set(String(n.id),'negative');
+    else if(/positive|\bpos\b|正面|正向/i.test(title)) roles.set(String(n.id),'positive');
+  });
+  if(!f.prompt){ const p=textNodes.find(n=>roles.get(String(n.id))==='positive'); if(p) put('prompt',p.inputs.text); }
+  if(!f.uc){ const n=textNodes.find(n=>roles.get(String(n.id))==='negative'); if(n) put('uc',n.inputs.text); }
+  f.__texts=textNodes.filter(n=>!roles.has(String(n.id))).map(n=>({
+    id:String(n.id), ct:n.ct, text:n.inputs.text, title:String((n.meta&&n.meta.title)||n.inputs.title||'')
+  }));
+  const lat=nodes.find(n=>/EmptyLatentImage|EmptySD3LatentImage/i.test(n.ct));
+  if(lat){ put('width',lat.inputs.width); put('height',lat.inputs.height); put('batch_size',lat.inputs.batch_size); }
+  const vae=nodes.find(n=>/VAELoader/i.test(n.ct)); if(vae&&typeof vae.inputs.vae_name==='string') put('comfy.vae',vae.inputs.vae_name);
+  nodes.filter(n=>/ControlNetLoader|ControlNetApply/i.test(n.ct)).forEach((n,i)=>{ if(typeof n.inputs.control_net_name==='string') put('comfy.controlnet.'+i,n.inputs.control_net_name); });
+  put('comfy.node_count',nodes.length);
+  return f;
+}
+function parseInvokeAI(o) {
+  const f={};
+  if(!o||typeof o!=='object') return f;
+  const map={positive_prompt:'prompt',negative_prompt:'uc',width:'width',height:'height',seed:'seed',steps:'steps',cfg_scale:'scale',scheduler:'sampler',model_name:'Model',vae:'comfy.vae'};
+  Object.keys(map).forEach(k=>{ if(o[k]!=null && typeof o[k]!=='object') f[map[k]]=o[k]; });
+  if(o.model&&typeof o.model==='object'){ f['invokeai.model.name']=o.model.name||o.model.key; f['invokeai.model.base']=o.model.base; }
+  if(Array.isArray(o.loras)) o.loras.forEach((l,i)=>{ if(!l||typeof l!=='object')return; f['lora.'+i+'.name']=l.name||l.model_name; f['lora.'+i+'.weight']=l.weight; });
+  if(o.app_version) f['invokeai.app_version']=o.app_version;
+  if(o.generation_mode) f['invokeai.generation_mode']=o.generation_mode;
+  return f;
+}
+function parseFooocus(o) {
+  const f={};
+  if(!o||typeof o!=='object') return f;
+  const map={prompt:'prompt',negative_prompt:'uc',base_model:'Model',refiner_model:'fooocus.refiner',steps:'steps',cfg_scale:'scale',seed:'seed',sampler:'sampler',scheduler:'noise_schedule',sharpness:'fooocus.sharpness',guidance_scale:'fooocus.guidance',performance:'fooocus.performance',image_seed:'seed'};
+  Object.keys(map).forEach(k=>{ if(o[k]!=null && typeof o[k]!=='object') f[map[k]]=o[k]; });
+  if(Array.isArray(o.loras)) o.loras.forEach((l,i)=>{ if(!l||typeof l!=='object')return; f['lora.'+i+'.name']=l.name||l.model_name; f['lora.'+i+'.weight']=l.weight; });
+  if(Array.isArray(o.style_selections)) f['fooocus.styles']=o.style_selections.join(', ');
+  return f;
+}
+function parseSwarmUI(o) {
+  const f={};
+  if(!o||typeof o!=='object') return f;
+  const map={prompt:'prompt',negativeprompt:'uc',model:'Model',steps:'steps',cfgscale:'scale',seed:'seed',sampler:'sampler',scheduler:'noise_schedule',width:'width',height:'height',images:'n_samples',swarm_version:'Version'};
+  Object.keys(map).forEach(k=>{ if(o[k]!=null && typeof o[k]!=='object') f[map[k]]=o[k]; });
+  if(Array.isArray(o.loras)) o.loras.forEach((l,i)=>{ f['lora.'+i+'.name']=typeof l==='string'?l:(l&&l.name); f['lora.'+i+'.weight']=l&&l.weight; });
+  return f;
+}
+function parseMidjourney(desc, exif, xmp) {
+  const f={};
+  const d=desc||exif.ImageDescription||exif.UserComment||exif.JPEGComment||xmp.Description||'';
+  if(!d) return f;
+  f['mj.description']=d;
+  const j=d.match(/Job ID:\s*([0-9a-f\-]{8,})/i); if(j) f['mj.job_id']=j[1];
+  const P={'ar':'宽高比','aspect':'宽高比','v':'模型版本','version':'模型版本','niji':'Niji 版本','s':'风格化','stylize':'风格化','chaos':'混乱度','weird':'怪异度','seed':'随机种子','q':'质量','style':'风格','sref':'风格参考','cref':'角色参考','iw':'图像权重','no':'排除项','tile':'平铺','repeat':'重复次数','raw':'Raw 模式'};
+  Object.keys(P).forEach(k=>{
+    const re=new RegExp('(?:^|\\s)--'+k+'(?:\\s+([^\\s]+))?','i');
+    const m=d.match(re); if(m) f['mj.'+k]= m[1]!==undefined?m[1]:'true';
+  });
+  let prompt=d.replace(/Job ID:\s*[0-9a-f\-]+/i,'').replace(/(?:^|\s)--[a-z]+(?:\s+[^\s]+)?/gi,' ').replace(/\s+/g,' ').trim();
+  if(prompt) f.prompt=prompt;
+  if(exif.Artist) f['mj.author']=exif.Artist;
+  if(exif.DateTimeOriginal||exif.CreateDate) f['mj.created']=exif.DateTimeOriginal||exif.CreateDate;
+  if(exif.ImageUniqueID) f['mj.guid']=exif.ImageUniqueID;
+  if(xmp.CreatorTool) f['mj.creator_tool']=xmp.CreatorTool;
+  if(xmp.DigitalSourceType) f['mj.digital_source_type']=xmp.DigitalSourceType;
+  if(exif.Software) f.Software=exif.Software;
+  return f;
+}
+function detectGenerator(tm, exif, xmp) {
+  const s=k=>tm[k]||'';
+  const all=Object.values(tm).join('\n')+' '+(exif.Software||'')+' '+(xmp.CreatorTool||'');
+  if(s('Software')==='NovelAI'||/NovelAI Diffusion/i.test(s('Source'))) return {name:'NovelAI',format:'Comment JSON + stealth_pngcomp',note:'官方 tEXt 文本块与 alpha 通道 LSB 隐写'};
+  if(tm.prompt && (tm.workflow || /class_type/i.test(tm.prompt))) return {name:'ComfyUI',format:'prompt / workflow JSON',note:'完整节点图，含 checkpoint 与 LoRA 节点'};
+  if(tm.invokeai_metadata||tm.invokeai_graph||tm['sd-metadata']) return {name:'InvokeAI',format:'invokeai_metadata JSON',note:'结构化生成元数据 / 图结构'};
+  if(tm.sui_image_params) return {name:'SwarmUI',format:'sui_image_params JSON',note:'SwarmUI 生成参数'};
+  if(tm.parameters) {
+    if(/Fooocus/i.test(all)) return {name:'Fooocus',format:'A1111 风格 infotext',note:'部分版本另写 Comment JSON'};
+    if(/Forge|forge2|forge_neo/i.test(s('Version'))||/Module \d|Distilled CFG|Hires CFG/i.test(all)) return {name:'WebUI Forge',format:'A1111 风格 infotext',note:'Forge 系扩展字段'};
+    if(/SD\.Next|sdnext/i.test(all)) return {name:'SD.Next',format:'A1111 风格 infotext',note:'SD.Next 兼容格式'};
+    if(/Easy Diffusion/i.test(all)) return {name:'Easy Diffusion',format:'逐行 key: value',note:'parameters / Comment 文本'};
+    return {name:'AUTOMATIC1111 系',format:'A1111 风格 infotext',note:'含 Model hash / Lora hashes 等字段'};
+  }
+  if(/--v\s|--ar\s|--niji|Job ID:/i.test(s('Description'))||/Midjourney/i.test([s('Software'),xmp.CreatorTool||'',exif.Software||''].join(' '))) return {name:'Midjourney',format:'EXIF / XMP Description',note:'提示词与参数打包在 Description 字符串中'};
+  if(/Fooocus/i.test(all)) return {name:'Fooocus',format:'Comment JSON'};
+  if(exif.Software) return {name:exif.Software,format:'EXIF'};
+  if(xmp.DigitalSourceType) return {name:'AI 生成（IPTC 标注）',format:'XMP DigitalSourceType'};
+  return {name:'未识别',format:'—',note:'未发现已知生成工具的元数据'};
+}
+
+/* ------------------ 统一字段抽取（功能统合） ------------------ */
+function extractUnified(res) {
+  const png=res.png, tm=png?Object.fromEntries(png.text):{}, chunks=png?png.chunks:[];
+  let exif={}, xmp={};
+  chunks.filter(c=>c.type==='eXIf').forEach(c=>{ try{ Object.assign(exif,parseEXIF(c.data)); }catch(e){} });
+  chunks.filter(c=>c.keyword && /^XML:com\.adobe\.xmp$/i.test(c.keyword) && c.text).forEach(c=>Object.assign(xmp,parseXMP(c.text)));
+  if(!png && res.bytes) { const l=extractLooseMetadata(res.bytes); Object.assign(exif,l.exif); Object.assign(xmp,l.xmp); }
+  res.exif=exif; res.xmp=xmp;
+  res.generator=detectGenerator(tm,exif,xmp);
+  const extra={};
+  if(tm.prompt && (tm.workflow || /class_type/i.test(tm.prompt))) {
+    const cf=parseComfyUI(tm.prompt);
+    if(Array.isArray(cf.__texts)){ res.comfyTexts=cf.__texts; delete cf.__texts; }
+    Object.assign(extra,cf);
+  }
+  if(tm.invokeai_metadata) { try{ Object.assign(extra,parseInvokeAI(JSON.parse(tm.invokeai_metadata))); }catch(e){} }
+  if(tm['sd-metadata']) { try{ Object.assign(extra,parseInvokeAI(JSON.parse(tm['sd-metadata']))); }catch(e){} }
+  if(tm.sui_image_params) { try{ Object.assign(extra,parseSwarmUI(JSON.parse(tm.sui_image_params))); }catch(e){} }
+  if(tm.Comment && !tm.parameters) {
+    try { const c=JSON.parse(tm.Comment); if(c&&typeof c==='object'&&(c.base_model||c.style_selections||c.loras)) Object.assign(extra,parseFooocus(c)); }
+    catch(e){}
+  }
+  if(res.generator.name==='Midjourney') Object.assign(extra,parseMidjourney(tm.Description,exif,xmp));
+  if(exif.UserComment && !extra.prompt && /Steps:|Negative prompt:/i.test(exif.UserComment)) Object.assign(extra,parseInfotext(exif.UserComment));
+  if(exif.JPEGComment && !extra.prompt && /Steps:|Negative prompt:/i.test(exif.JPEGComment)) Object.assign(extra,parseInfotext(exif.JPEGComment));
+  // A1111 infotext 的哈希列表展开成可查询的独立字段
+  ['Lora hashes','TI hashes'].forEach(k=>{
+    const src = tm[k] || (res.sources.text ? (res.sources.text.text[k] || res.sources.text.fields[k]) : null);
+    if(!src) return;
+    parseHashList(src).forEach((x,i)=>{
+      const pre = k==='TI hashes' ? 'embedding.'+i : 'lora.'+i;
+      if(!(extra[pre+'.name'])) extra[pre+'.name']=x.name;
+      extra[pre+'.hash']=x.hash;
+    });
+  });
+  // 把 EXIF / XMP 的基本字段也归入统一字段
+  if(exif.Software && !extra.Software && !tm.Software) extra.Software=exif.Software;
+  if(exif.Artist && !extra['mj.author']) extra['exif.artist']=exif.Artist;
+  if(xmp.DigitalSourceType) extra['xmp.digital_source_type']=xmp.DigitalSourceType;
+  res.unifiedExtra=extra;
+  // 合并进完整数据源（不覆盖已有的原始字段）
+  if(res.sources.text) Object.keys(extra).forEach(k=>{ if(!(k in res.sources.text.fields)) res.sources.text.fields[k]=extra[k]; });
+  else if(Object.keys(extra).length && state.mode!=='stealth') res.sources.text={id:'text',label:'统一抽取 · EXIF / XMP / 容器文本',chunks:[],text:{},fields:Object.assign({},extra),raw:{}};
+  // 把 A1111 prompt 中的 <lora:名称:权重> 标签展开为独立权重字段
+  attachLoraWeights(res.sources.text?res.sources.text.fields:null,
+    (res.sources.text && (res.sources.text.text.parameters || res.sources.text.fields.prompt)) || tm.Description || '');
+  // 若隐写数据里是 A1111 infotext，也展开哈希
+  if(res.sources.stealth) {
+    const sf=res.sources.stealth.fields;
+    ['Lora hashes','TI hashes'].forEach(k=>{
+      if(!sf[k]) return;
+      parseHashList(sf[k]).forEach((x,i)=>{ const pre=(k==='TI hashes'?'embedding.':'lora.')+i; if(!(pre+'.name' in sf)) sf[pre+'.name']=x.name; sf[pre+'.hash']=x.hash; });
+    });
+    attachLoraWeights(sf, Object.values(res.sources.stealth.raw||{}).join('\n') || sf.prompt || '');
+  }
+  return res;
+}
+function attachLoraWeights(fields, promptText){
+  if(!fields || !promptText) return;
+  const tags=[], re=/<lora:([^:>]+):([^>]+)>/gi; let m;
+  while((m=re.exec(String(promptText)))) tags.push({name:m[1].trim(),weight:m[2].trim()});
+  if(!tags.length) return;
+  const norm=s=>String(s).toLowerCase().replace(/\.(safetensors|ckpt|pt|pth|gguf|bin|sft)$/i,'');
+  tags.forEach((t,i)=>{
+    let idx=i;
+    for(let j=0;j<40;j++){
+      const n=fields['lora.'+j+'.name'];
+      if(n && norm(n)===norm(t.name)){ idx=j; break; }
+    }
+    if(fields['lora.'+idx+'.weight']==null) fields['lora.'+idx+'.weight']=t.weight;
+  });
+}
+
+/* ------------------ 联网模型反查（Civitai / Hugging Face） ------------------ */
+const LOOKUP={cache:new Map(),queue:[],active:0,failed:0,disabled:false,civitai:0,hf:0,mirror:0};
+/* 直连不可用时依次切换：Civitai 官方备用域 → 社区反代；HF → hf-mirror.com（GitHub: padeoe/hf-mirror-site） */
+const CIV_BASES=['https://civitai.com','https://civitai.red','https://xget.xi-xu.me/civitai'];
+const HF_BASES=['https://huggingface.co','https://hf-mirror.com'];
+const civPage=b=>b==='https://xget.xi-xu.me/civitai'?'https://civitai.red':b;
+const HASH_RE=/^(?:[0-9a-f]{8}|[0-9a-f]{10}|[0-9a-f]{12}|[0-9a-f]{64})$/i;
+const MODEL_NAME_KEYS=/^(Model|model|Model name|comfy\.checkpoint|ckpt_name|base_model|fooocus\.base_model|invokeai\.model\.name|Model hash)$/i;
+function targetFromField(key,v){
+  if(typeof v!=='string') return null;
+  const s=v.trim();
+  if(HASH_RE.test(s) && /hash|sha|autov|crc|blake/i.test(key)) return {hash:s};
+  if(/^(?:lora|embedding)\.\d+\.hash$/.test(key) && HASH_RE.test(s)) return {hash:s};
+  if(MODEL_NAME_KEYS.test(key) || /^(?:lora|embedding)\.\d+\.name$/.test(key)) return {name:s.replace(/\.(safetensors|ckpt|pt|pth|gguf|bin|sft)$/i,'')};
+  return null;
+}
+const cacheKey=t=>t.hash?'h:'+t.hash.toLowerCase():'n:'+(t.name||'').toLowerCase();
+async function lookupFetch(url,ms){
+  const ac=typeof AbortController!=='undefined'?new AbortController():null;
+  const id=ac?setTimeout(()=>ac.abort(),ms||8000):null;
+  const opt=ac?{signal:ac.signal,mode:'cors',credentials:'omit'}:{mode:'cors',credentials:'omit'};
+  try{ const r=await fetch(url,opt); if(id)clearTimeout(id); if(!r.ok) return {reachable:true,data:null}; return {reachable:true,data:await r.json()}; }
+  catch(e){ if(id)clearTimeout(id); return {reachable:false,data:null}; }
+}
+/* 仅在"不可达"（网络/CORS/超时）时切换备用域与镜像站；404 视为该平台无记录 */
+async function fetchFallback(bases,path){
+  for(let i=0;i<bases.length;i++){
+    const r=await lookupFetch(bases[i]+path,6000);
+    if(r.reachable) return {data:r.data,base:bases[i],mirror:i>0};
+  }
+  return null;
+}
+function noteMirror(flag){ if(flag){ LOOKUP.mirror++; return true; } return false; }
+function addHF(links,arr,q,force,base,mirror){
+  if(!Array.isArray(arr)) return;
+  const bits=String(q||'').toLowerCase().split(/[\s\-_.]+/).filter(x=>x.length>3);
+  arr.slice(0,3).forEach(x=>{
+    if(!x||!x.id) return;
+    const id=x.id.toLowerCase(), url=base+'/'+x.id;
+    if(!force && bits.length && !bits.some(b=>id.includes(b))) return;
+    if(links.some(l=>l.url===url)) return;
+    links.push({site:'hf',label:(mirror?'HF 镜像 · ':'Hugging Face · ')+x.id,url}); LOOKUP.hf++;
+  });
+}
+async function resolveTarget(t){
+  const ck=cacheKey(t); if(LOOKUP.cache.has(ck)) return LOOKUP.cache.get(ck);
+  const links=[]; const meta={}; let mirrored=false;
+  if(t.hash){
+    const h=encodeURIComponent(t.hash);
+    const r=await fetchFallback(CIV_BASES,'/api/v1/model-versions/by-hash/'+h);
+    if(r && r.data && r.data.id){
+      const v=r.data;
+      const name=(v.model&&v.model.name)||v.name||'Civitai 模型', type=(v.model&&v.model.type)||'';
+      links.push({site:'civitai',label:(r.mirror?'Civitai 备用域 · ':'Civitai · ')+name+(v.name&&v.name!==name?' / '+v.name:'')+(type?' ['+type+']':''),
+        url:civPage(r.base)+'/models/'+(v.modelId||'')+'?modelVersionId='+v.id});
+      meta.name=name; meta.baseModel=v.baseModel; meta.type=type; meta.versionId=v.id; meta.modelId=v.modelId;
+      meta.trainedWords=v.trainedWords; LOOKUP.civitai++;
+      mirrored=noteMirror(r.mirror)||mirrored;
+    }
+    // 完整 SHA256 可跳转到 CivArchive 跨平台存档页（哈希索引，含其它平台镜像）
+    if(/^[0-9a-f]{64}$/i.test(t.hash)) links.push({site:'archive',label:'CivArchive · 哈希存档',url:'https://civarchive.com/sha256/'+h});
+    const hf1=await fetchFallback(HF_BASES,'/api/models?search='+h+'&limit=3');
+    if(hf1){ mirrored=noteMirror(hf1.mirror)||mirrored; addHF(links,hf1.data,t.hash,true,hf1.base,hf1.mirror); }
+  }
+  const q=t.name||meta.name;
+  if(q){
+    const hf2=await fetchFallback(HF_BASES,'/api/models?search='+encodeURIComponent(q)+'&limit=6');
+    if(hf2){ mirrored=noteMirror(hf2.mirror)||mirrored; addHF(links,hf2.data,q,!!meta.name,hf2.base,hf2.mirror); }
+    if(!t.hash){
+      const cv=await fetchFallback(CIV_BASES,'/api/v1/models?query='+encodeURIComponent(q)+'&limit=3');
+      if(cv && cv.data && Array.isArray(cv.data.items)){
+        const page=civPage(cv.base);
+        cv.data.items.slice(0,2).forEach(m=>{
+          const url=page+'/models/'+m.id;
+          if(!links.some(l=>l.url===url)){ links.push({site:'civitai',label:(cv.mirror?'Civitai 备用域 · ':'Civitai · ')+m.name+' ['+(m.type||'')+']',url}); LOOKUP.civitai++; }
+        });
+        mirrored=noteMirror(cv.mirror)||mirrored;
+      }
+    }
+  }
+  const rec={links,meta,fieldKey:t.fieldKey||null,mirrored}; LOOKUP.cache.set(ck,rec); return rec;
+}
+function collectTargets(fields){
+  const out=[], seen=new Set();
+  Object.keys(fields).forEach(k=>{ const t=targetFromField(k,fields[k]); if(t){ t.fieldKey=k; const ck=cacheKey(t); if(!seen.has(ck)&&!LOOKUP.cache.has(ck)){seen.add(ck);out.push(t);} } });
+  return out.slice(0,24);
+}
+function linkHtml(key,val){
+  if(LOOKUP.disabled) return '';
+  let links=[];
+  const t=targetFromField(key,val);
+  if(t){ const rec=LOOKUP.cache.get(cacheKey(t)); if(rec) links=links.concat(rec.links); }
+  const agg = key==='Lora hashes' ? /^lora\.\d+\.hash$/ : key==='TI hashes' ? /^embedding\.\d+\.hash$/ : null;
+  if(agg) LOOKUP.cache.forEach(rec=>{ if(rec.fieldKey && agg.test(rec.fieldKey)) links=links.concat(rec.links); });
+  const uniq=[]; const seen=new Set();
+  links.forEach(l=>{ if(!seen.has(l.url)){seen.add(l.url);uniq.push(l);} });
+  if(!uniq.length) return '';
+  return '<div class="modellinks">'+uniq.slice(0,4).map(l=>'<a class="'+(l.site==='hf'?'hf':'')+'" href="'+esc(l.url)+'" target="_blank" rel="noopener">↗ '+esc(l.label)+'</a>').join('')+'</div>';
+}
+let _lkTimer=null;
+function scheduleRefreshLinks(r){ if(_lkTimer) return; _lkTimer=setTimeout(()=>{_lkTimer=null;refreshLinks(r);},140); }
+function refreshLinks(r){
+  const host=$('#fieldsHost');
+  if(host && state.viewFields) renderFields(state.viewFields,host);
+  const box=$('#statusBox'); if(!box) return;
+  let el=$('#lookupStatus');
+  if(!LOOKUP.civitai && !LOOKUP.hf){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('div'); el.id='lookupStatus'; el.style.cssText='margin:5px 0;color:var(--green)'; box.appendChild(el); }
+  el.textContent='↗ 模型反查：Civitai 命中 '+LOOKUP.civitai+' 项 · Hugging Face 命中 '+LOOKUP.hf+' 项'+(LOOKUP.mirror?' · 经镜像 / 备用域 '+LOOKUP.mirror+' 次':'');
+}
+async function pumpLookup(){
+  if(LOOKUP.disabled) return;
+  while(LOOKUP.active<3 && LOOKUP.queue.length){
+    const job=LOOKUP.queue.shift(); LOOKUP.active++;
+    resolveTarget(job.t).then(()=>{ LOOKUP.active--; LOOKUP.failed=0; scheduleRefreshLinks(job.r); pumpLookup(); })
+      .catch(()=>{ LOOKUP.active--; LOOKUP.failed++; if(LOOKUP.failed>4) LOOKUP.disabled=true; pumpLookup(); });
+  }
+}
+function startModelLookup(r){
+  if(LOOKUP.disabled || (typeof navigator!=='undefined' && navigator.onLine===false)) return;
+  const targets=collectTargets(mergedFields(r));
+  if(!targets.length) return;
+  targets.forEach(t=>LOOKUP.queue.push({t,r}));
+  pumpLookup();
+}
+
+/* --------------------------- 字段分类词典 --------------------------- */
+const GROUPS = {
+  basic:     { label:'基本信息与来源', icon:'◉' },
+  model:     { label:'模型数据信息', icon:'⬡' },
+  prompt:    { label:'正向提示词', icon:'✎' },
+  negative:  { label:'负面提示词 / 预设', icon:'⊘' },
+  v4:        { label:'V4 / V4.5 结构化提示', icon:'❖' },
+  sampling:  { label:'采样与调度参数', icon:'⚙' },
+  image:     { label:'图像尺寸与输出', icon:'▣' },
+  img2img:   { label:'图生图 / 参考图 / ControlNet', icon:'⇄' },
+  security:  { label:'签名与校验', icon:'⛨' },
+  other:     { label:'其它字段（原样保留）', icon:'⋯' }
+};
+const F = {};
+function def(key, label, group, note){ F[key] = { label, group, note }; }
+def('prompt','正向提示词','prompt');
+def('Description','描述 / 旧版提示词','prompt');
+def('uc','负面提示词','negative');
+def('legacy_uc','旧版负面提示词','negative');
+def('uc_preset','负面提示词预设','negative');
+def('quality_toggle','质量标签开关','negative');
+def('Software','生成软件','basic');
+def('Source','模型 / 来源','basic');
+def('Title','标题','basic');
+def('Generation time','生成耗时','basic');
+def('params_version','参数版本','basic');
+def('request_type','请求类型','basic');
+def('signed_hash','Ed25519 签名','security');
+def('seed','随机种子','sampling');
+def('steps','采样步数','sampling');
+def('scale','CFG Scale','sampling');
+def('uncond_scale','无条件引导强度','sampling');
+def('cfg_rescale','CFG Rescale 系数','sampling');
+def('cfg_rescale_multiplier','CFG Rescale 乘数','sampling');
+def('sampler','采样器','sampling');
+def('noise_schedule','噪声调度','sampling');
+def('smea','SMEA','sampling'); def('smea_dyn','SMEA Dyn','sampling');
+def('skip_cfg_above_sigma','skip_cfg_above_sigma','sampling');
+def('skip_cfg_below_sigma','skip_cfg_below_sigma','sampling');
+def('dynamic_thresholding','动态阈值','sampling');
+def('deliberate_euler_ancestral_bug','Euler ancestral 兼容标记','sampling');
+def('prefer_brownian','prefer_brownian','sampling');
+def('normalize_prompt','提示词归一化','sampling');
+def('width','宽度','image'); def('height','高度','image');
+def('n_samples','生成张数','image');
+def('Size','尺寸','image');
+def('legacy','Legacy 模式','image');
+def('legacy_v3_extend','V3 扩展','image');
+def('add_original_image','叠加原图','image');
+def('image','输入图','img2img');
+def('noise','噪声 / latent','img2img');
+def('strength','重绘幅度','img2img');
+def('noise_schedule','噪声调度','sampling');
+def('controlnet_model','ControlNet 模型','img2img');
+def('controlnet_action','ControlNet 动作','img2img');
+def('controlnet_strength','ControlNet 强度','img2img');
+def('controlnet_condition','ControlNet 条件','img2img');
+def('reference_image_multiple','多参考图','img2img');
+def('reference_information_extracted','参考信息提取强度','img2img');
+def('reference_strength_multiple','多参考图强度','img2img');
+def('inpaint_img2img_strength','局部重绘强度','img2img');
+def('use_coords','使用坐标','v4');
+def('use_order','使用顺序','v4');
+def('v4_prompt.caption.base_caption','V4 整体提示词','prompt');
+def('v4_prompt.caption.char_captions','V4 角色提示词','v4');
+def('v4_negative_prompt.caption.base_caption','V4 整体负面提示词','negative');
+def('v4_negative_prompt.caption.char_captions','V4 角色负面提示词','v4');
+def('v4_negative_prompt.legacy_uc','V4 旧版负面提示词','negative');
+/* Stable Diffusion / A1111 / Forge / ComfyUI / InvokeAI / Fooocus / SwarmUI / Midjourney 通用字段 */
+def('Model','大模型名称','model');
+def('Model hash','大模型哈希','model');
+def('Lora hashes','LoRA 哈希列表','model');
+def('TI hashes','Textual Inversion 哈希列表','model');
+def('VAE','VAE 名称','model');
+def('Version','前端版本','basic');
+def('CFG scale','CFG Scale','sampling');
+def('Size','尺寸','image');
+def('Schedule type','调度器','sampling');
+def('Denoising strength','重绘幅度','img2img');
+def('Clip skip','CLIP Skip','sampling');
+def('ENSD','ENSD 噪声种子','sampling');
+def('Face restoration','面部修复','image');
+def('Tiling','平铺','image');
+def('Hires upscale','高分放大倍率','image');
+def('Hires upscaler','高分放大器','image');
+def('Hires steps','高分采样步数','sampling');
+def('Hires resize-1','高分宽','image');
+def('Hires resize-2','高分高','image');
+def('Hires CFG Scale','高分 CFG','sampling');
+def('Distilled CFG Guidance','蒸馏 CFG 引导','sampling');
+def('Seed resize from','Seed resize from','image');
+def('Template','提示词模板','prompt');
+def('Negative Template','负面提示词模板','negative');
+def('comfy.checkpoint','大模型','model');
+def('comfy.vae','VAE','model');
+def('comfy.node_count','节点总数','basic');
+def('batch_size','批大小','image');
+def('invokeai.model.name','InvokeAI 模型名','model');
+def('invokeai.model.base','InvokeAI 底模','model');
+def('invokeai.app_version','InvokeAI 版本','basic');
+def('invokeai.generation_mode','InvokeAI 生成模式','basic');
+def('fooocus.refiner','Fooocus Refiner 模型','model');
+def('fooocus.sharpness','Fooocus 锐度','image');
+def('fooocus.guidance','Fooocus 引导强度','sampling');
+def('fooocus.performance','Fooocus 性能档','basic');
+def('fooocus.styles','Fooocus 风格预设','prompt');
+def('mj.description','MJ 原始 Description 文本','prompt');
+def('mj.job_id','MJ 作业 ID','basic');
+def('mj.v','模型版本','model');
+def('mj.version','模型版本','model');
+def('mj.niji','Niji 版本','model');
+def('mj.ar','宽高比','image');
+def('mj.aspect','宽高比','image');
+def('mj.s','风格化','sampling');
+def('mj.stylize','风格化','sampling');
+def('mj.chaos','混乱度','sampling');
+def('mj.weird','怪异度','sampling');
+def('mj.seed','随机种子','sampling');
+def('mj.q','质量','sampling');
+def('mj.style','风格','sampling');
+def('mj.sref','风格参考','img2img');
+def('mj.cref','角色参考','img2img');
+def('mj.iw','图像权重','img2img');
+def('mj.no','排除项','negative');
+def('mj.tile','平铺','image');
+def('mj.repeat','重复次数','image');
+def('mj.raw','Raw 模式','sampling');
+def('mj.author','作者','basic');
+def('mj.created','生成时间','basic');
+def('mj.guid','Digital Image GUID','basic');
+def('mj.creator_tool','XMP CreatorTool','basic');
+def('mj.digital_source_type','IPTC 数字来源类型','security');
+def('xmp.digital_source_type','IPTC 数字来源类型','security');
+def('exif.artist','EXIF 作者','basic');
+
+function classify(key) {
+  if (F[key]) return F[key];
+  const dm = key.match(/^(lora|embedding)\.(\d+)\.([a-z_]+)$/i);
+  if (dm) {
+    const names = { name:'名称', hash:'哈希值', weight:'权重', strength_model:'模型权重', strength_clip:'CLIP 权重', lora_name:'文件名' };
+    return { label:(dm[1]==='embedding'?'TI ':'LoRA ')+(+dm[2]+1)+' · '+(names[dm[3].toLowerCase()]||dm[3]), group:'model' };
+  }
+  const k = key.toLowerCase();
+  let g = 'other';
+  if (/^(lora|embedding)\.\d+\./.test(k) || /hash|checkpoint|\bckpt\b|model|vae|refiner|lora|embedding|comfy\.controlnet/i.test(k)) g='model';
+  else if (/signed_hash|signature/.test(k)) g='security';
+  else if (/^v4_|char_caption|base_caption|use_coords|use_order|centers/.test(k)) g='v4';
+  else if (/negative|legacy_uc|uc_preset|quality_toggle|^uc$/.test(k)) g='negative';
+  else if (/prompt|caption/.test(k) && !/negative/.test(k)) g='prompt';
+  else if (/step|scale|cfg|sampler|seed|schedule|smea|sigma|threshold|euler|brownian|normalize|sampling/.test(k)) g='sampling';
+  else if (/width|height|size|n_samples|\bimage\b|legacy|original|params_version|request_type|software|source|title|generation time/.test(k)) g='image';
+  else if (/strength|noise|controlnet|reference|inpaint|img2img|mask|latent/.test(k)) g='img2img';
+  return { label:key, group:g };
+}
+
+function flatten(obj, prefix, out) {
+  out = out || {}; prefix = prefix || '';
+  if (Array.isArray(obj)) { out[prefix] = obj; return out; }
+  if (obj && typeof obj === 'object') {
+    Object.keys(obj).forEach(k => flatten(obj[k], prefix ? prefix+'.'+k : k, out));
+  } else out[prefix] = obj;
+  return out;
+}
+
+function isBig(v) { return typeof v === 'string' && (v.length > 600 || /^[A-Za-z0-9+/=]{600,}$/.test(v)); }
+function valHtml(v, key) {
+  if (v === null) return '<span class="null">null</span>';
+  if (typeof v === 'boolean') return '<span class="bool">'+v+'</span>';
+  if (Array.isArray(v) || (v && typeof v==='object')) return esc(JSON.stringify(v));
+  const s = String(v);
+  if (isBig(s)) return '<div class="v long"><span class="cp" data-copy="'+esc(key)+'">复制</span>[大字段 '+fmtSize(s.length)+' 字符，请到「原始数据」查看] '+esc(s.slice(0,180))+'…</div>';
+  if (s.length > 90 || s.includes('\n')) return '<div class="v long"><span class="cp" data-copy="'+esc(key)+'">复制</span>'+esc(s)+'</div>';
+  return esc(s);
+}
+
+/* 模型数据信息：一行一个模型，名字后直接跟哈希 / 权重，命中链接跟在下方 */
+function briefLinks(fields, pairs){
+  let all='';
+  pairs.forEach(p=>{ if(p[1]!=null && p[1]!=='') all += linkHtml(p[0], p[1]); });
+  const out=[], seen=new Set(), re=/<a [^>]*href="([^"]+)"[^>]*>[\s\S]*?<\/a>/g;
+  let m; while((m=re.exec(all))){ if(!seen.has(m[1])){ seen.add(m[1]); out.push(m[0]); } }
+  return out.length? '<div class="modellinks">'+out.slice(0,3).join('')+'</div>' : '';
+}
+function briefRow(tag, cls, name, vals, links){
+  const parts=vals.filter(x=>x[1]!=null && x[1]!=='').map(x=>'<span>'+esc(x[0])+' <code>'+esc(String(x[1]))+'</code></span>').join('');
+  return '<div class="mrow"><span class="mtag '+(cls||'')+'">'+esc(tag)+'</span>'+
+    '<span class="mname">'+esc(name||'（未记录名称）')+'</span>'+
+    (parts?'<span class="mvals">'+parts+'</span>':'')+links+'</div>';
+}
+function modelBriefHtml(fields){
+  const S=v=>(v==null||v==='')?null:String(v);
+  const rows=[];
+  const ck=S(fields.Model||fields['comfy.checkpoint']||fields['invokeai.model.name']||fields.Source||fields.ckpt_name);
+  const ch=S(fields['Model hash']);
+  if(ck||ch) rows.push(briefRow('大模型','',ck,
+    [['哈希',ch],['底模',S(fields['invokeai.model.base']||fields.base_model||fields['fooocus.base_model'])],['VAE',S(fields.VAE||fields['comfy.vae'])]],
+    briefLinks(fields,[['Model hash',ch],['Model',ck]])));
+  const ids=new Set();
+  Object.keys(fields).forEach(k=>{ const m=k.match(/^(lora|embedding)\.(\d+)\./); if(m) ids.add(m[1]+'.'+m[2]); });
+  const sorted=Array.from(ids).sort((a,b)=>{const x=a.split('.'),y=b.split('.');return x[0]===y[0]?(+x[1])-(+y[1]):(x[0]==='lora'?-1:1);});
+  sorted.forEach(id=>{
+    const x=id.split('.'), pre=x[0], i=x[1];
+    const name=S(fields[id+'.name']||fields[id+'.lora_name']), hash=S(fields[id+'.hash']), w=S(fields[id+'.weight']);
+    const sm=S(fields[id+'.strength_model']), sc=S(fields[id+'.strength_clip']);
+    const vals=[['哈希',hash],['权重',w]];
+    if(sm!=null) vals.push(['模型权重',sm]);
+    if(sc!=null) vals.push(['CLIP 权重',sc]);
+    if(!name&&!hash&&!w&&sm==null&&sc==null) return;
+    rows.push(briefRow((pre==='embedding'?'TI ':'LoRA ')+(+i+1), pre==='embedding'?'ti':'lora', name, vals,
+      briefLinks(fields,[[id+'.hash',hash],[id+'.name',name]])));
+  });
+  const extra=[];
+  ['mj.v','mj.version','mj.niji','fooocus.refiner'].forEach(k=>{ if(fields[k]!=null) extra.push(k+' = '+fields[k]); });
+  if(extra.length) rows.push('<div class="mnote">其它：'+esc(extra.join(' · '))+'</div>');
+  return rows.join('');
+}
+function kvHtml(it){
+  const special = /char_captions$/.test(it.key) && Array.isArray(it.val);
+  let s = '<div class="kv" data-field="'+esc(it.key)+'"><div class="k">'+esc(it.key)+(it.meta && it.meta.label && it.meta.label!==it.key?'<small>'+esc(it.meta.label)+'</small>':'')+'</div><div class="v'+((it.val===null)?' null':'')+'">';
+  if (special) {
+    s += '<div class="chars">';
+    it.val.forEach((c,i)=>{
+      s += '<div class="char"><div class="h"><b>角色 '+(i+1)+'</b>'+(c.centers?' · '+c.centers.length+' 个坐标':'')+'</div><div class="c">'+esc(c.char_caption||c.caption||'')+'</div>';
+      if (c.centers && c.centers.length) s += '<div class="pts">centers: '+esc(c.centers.map(p=>'('+(p.x!=null?p.x:'?')+','+(p.y!=null?p.y:'?')+')').join(' '))+'</div>';
+      s += '</div>';
+    });
+    s += '</div>';
+  } else s += valHtml(it.val, it.key);
+  s += linkHtml(it.key, it.val);
+  return s + '</div></div>';
+}
+function renderFields(fields, host) {
+  const buckets = {}; Object.keys(GROUPS).forEach(g=>buckets[g]=[]);
+  Object.keys(fields).forEach(k=>{ const c=classify(k); (buckets[c.group]||buckets.other).push({ key:k, meta:c, val:fields[k] }); });
+  let html = '';
+  Object.keys(GROUPS).forEach(g=>{
+    const arr = buckets[g]; if (!arr.length) return;
+    html += '<div class="group"><div class="group-h"><span>'+GROUPS[g].icon+'</span>'+GROUPS[g].label+'<span class="cnt">'+arr.length+' 项</span></div><div class="group-body">';
+    if (g==='model') {
+      html += modelBriefHtml(fields);
+      html += '<details class="mraw"><summary>原始字段（'+arr.length+' 项）</summary>'+arr.map(kvHtml).join('')+'</details>';
+    } else arr.forEach(it=>{ html += kvHtml(it); });
+    html += '</div></div>';
+  });
+  host.innerHTML = html || '<div class="notice warn">没有可分类的字段。</div>';
+}
+
+/* ------------------------------ 主流程 ------------------------------ */
+const state = { files:[], current:-1, results:[], mode:'auto', ghRepo:null };
+
+function setStatus(html){ $('#statusBox').innerHTML = html; }
+function statusLine(icon, text, cls){ return '<div style="margin:5px 0;color:'+(cls||'var(--tx-2)')+'">'+icon+' '+esc(text)+'</div>'; }
+
+async function analyze(file) {
+  const t0 = performance.now();
+  const res = { name:file.name, size:file.size, type:file.type, file,
+    png:null, pixels:null, sources:{}, stealth:null, warnings:[], elapsed:0 };
+  const buf = new Uint8Array(await file.arrayBuffer());
+  res.bytes = buf;
+  // 1) PNG 文本块
+  const isPNG = buf.length>8 && buf[0]===137 && buf[1]===80;
+  if (isPNG) {
+    try {
+      res.png = await parsePNG(buf);
+      if (state.mode==='stealth') { /* 仅用于精确像素解码，不展示文本块 */ }
+      else {
+      const src = { id:'text', label:'完整数据 · PNG 文本块', chunks:res.png.chunks.filter(c=>c.keyword!=null), text:Object.fromEntries(res.png.text), fields:{}, raw:{} };
+      for (const [k,v] of Object.entries(src.text)) src.raw[k]=v;
+      if (src.text.Comment) {
+        try { src.comment = JSON.parse(src.text.Comment); src.fields = flatten(src.comment); }
+        catch(e){ res.warnings.push('Comment 不是合法 JSON：'+e.message); src.raw.CommentText = src.text.Comment; }
+      }
+      if (src.text.parameters) src.fields = Object.assign(flatten(parseInfotext(src.text.parameters)), src.fields);
+      res.sources.text = src;
+      }
+    } catch(e){ res.warnings.push('PNG 文本块解析：'+e.message); }
+  }
+  // 2) 像素解码
+  if (state.mode!=='text') {
+    if (isPNG && res.png && res.png.header) {
+      try { res.pixels = await decodePNGPixels(res.png); }
+      catch(e){ res.warnings.push('原始像素解码回退到 Canvas：'+e.message); }
+    }
+    if (!res.pixels) {
+      try { res.pixels = await decodeViaCanvas(file); }
+      catch(e){ res.warnings.push('Canvas 像素解码失败：'+e.message); }
+    }
+  }
+  // 3) 隐写扫描
+  if (res.pixels) {
+    const px = res.pixels;
+    const attempts = [];
+    const modes = ['alpha','rgb'];
+    const orders = ['column','row'];
+    for (const m of modes) for (const o of orders) {
+      const s = tryReadStealth(px, m, o);
+      if (s && s.payload) { attempts.push(s); break; }
+    }
+    if (attempts.length) {
+      const s = attempts[0];
+      const parsed = await parseStealthResult(s);
+      res.stealth = Object.assign(s, { parsed });
+      const src = { id:'stealth', label:'隐层数据 · LSB 隐写 ('+s.magic+')', fields:{}, raw:{} };
+      if (parsed.kind==='json') {
+        src.data = parsed.data;
+        src.raw['隐写解压后 JSON'] = parsed.rawText;
+        for (const [k,v] of Object.entries(parsed.data)) {
+          if (k==='Comment' && v && typeof v==='object') Object.assign(src.fields, flatten(v));
+          else if (k==='Comment') { try{ Object.assign(src.fields, flatten(JSON.parse(v))); }catch(e){ src.fields.Comment=v; } }
+          else if (['Description','Software','Source','Generation time','Title','parameters'].includes(k)) {
+            if (k==='Description') src.fields.prompt = v;
+            else if (k==='parameters') Object.assign(src.fields, flatten(parseInfotext(String(v))));
+            else src.fields[k]=v;
+          } else src.fields[k]=v;
+        }
+        delete src.fields.Comment;
+      } else if (parsed.kind==='infotext') {
+        src.data = parsed.data; src.raw['隐写解压后文本'] = parsed.rawText;
+        Object.assign(src.fields, flatten(parsed.data));
+      } else { res.warnings.push('隐写数据解析：'+parsed.error); }
+      res.sources.stealth = src;
+    }
+  }
+  // 4) 多工具格式统一识别与字段抽取
+  try { extractUnified(res); } catch(e){ res.warnings.push('统一格式识别：'+e.message); }
+  res.elapsed = Math.round(performance.now()-t0);
+  return res;
+}
+
+function mergedFields(r) {
+  const t = r.sources.text, s = r.sources.stealth;
+  return Object.assign({}, s?s.fields:{}, t?t.fields:{});
+}
+
+function summary(fields, r) {
+  const pick = (...keys) => { for(const k of keys){ if(fields[k]!=null && fields[k]!=='') return fields[k]; } return null; };
+  const hashKeys = Object.keys(fields).filter(k=>/^(?:lora|embedding)\.\d+\.hash$/.test(k) && typeof fields[k]==='string' && fields[k].trim());
+  const gen = (r.generator && r.generator.name!=='未识别') ? r.generator.name : null;
+  const items = [
+    ['生成工具', gen],
+    ['版本号', pick('Version','invokeai.app_version','mj.v','mj.version','params_version')],
+    ['软件 / 来源', pick('Software','Source')],
+    ['大模型', pick('Model','comfy.checkpoint','invokeai.model.name','Source')],
+    ['大模型哈希', pick('Model hash')],
+    ['LoRA / TI 哈希', hashKeys.length ? hashKeys.slice(0,4).map(k=>String(fields[k]).trim()).join(' · ')+(hashKeys.length>4?' +'+(hashKeys.length-4):'') : null],
+    ['LoRA / TI 项数', hashKeys.length ? hashKeys.length+' 项' : null],
+    ['Seed', pick('seed','Seed')],
+    ['Steps', pick('steps','Steps')],
+    ['CFG Scale', pick('scale','CFG scale')],
+    ['Sampler', pick('sampler','Sampler')],
+    ['噪声调度', pick('noise_schedule','Schedule type')],
+    ['尺寸', pick('width')&&pick('height') ? pick('width')+' × '+pick('height') : pick('Size','size')],
+    ['生成耗时', pick('Generation time')],
+    ['签名', fields.signed_hash ? '有 signed_hash' : null]
+  ];
+  return '<div class="grid-sum">'+items.filter(x=>x[1]!=null).map(x=>'<div class="sum-item"><div class="k">'+esc(x[0])+'</div><div class="v" title="'+esc(String(x[1]))+'">'+esc(String(x[1]).slice(0,110))+'</div></div>').join('')+'</div>';
+}
+
+/* ComfyUI 工作流中的多个文本框：正/负面已直接展示，其余默认折叠，可逐个打开 */
+function comfyTextsHtml(r){
+  const t=r.comfyTexts;
+  if(!t || !t.length) return '';
+  let h='<details class="mraw comfytexts"><summary>其它提示词框（'+t.length+' 个）· 作用未明确，默认折叠，可逐个展开</summary><div class="ctwrap">';
+  t.forEach((x,i)=>{
+    const prev=String(x.text).replace(/\s+/g,' ').slice(0,72);
+    h+='<details class="ctbox"><summary><span class="cthead">#'+(i+1)+' · 节点 '+esc(x.id)+' · '+esc(x.ct)+(x.title?' · '+esc(x.title):'')+'</span><span class="ctprev">'+esc(prev)+(String(x.text).length>72?'…':'')+'</span></summary><div class="cttext">'+esc(x.text)+'</div></details>';
+  });
+  return h+'</div></details>';
+}
+function renderOverview(r) {
+  const hasT = !!r.sources.text, hasS = !!r.sources.stealth;
+  let h = '<div class="badges">';
+  h += '<span class="badge '+(hasT?'ok':'mute')+'">'+(hasT?'✓':'—')+' 完整数据（PNG 文本块）'+(hasT?' · '+r.sources.text.chunks.length+' 个文本块':'')+'</span>';
+  h += '<span class="badge '+(hasS?'ok':'mute')+'">'+(hasS?'✓':'—')+' 隐层数据（LSB 隐写）'+(hasS?' · '+r.stealth.magic:'')+'</span>';
+  h += '<span class="badge info">'+esc(r.pixels?r.pixels.width+' × '+r.pixels.height+' · '+r.pixels.source:(r.png&&r.png.header?r.png.header.width+' × '+r.png.header.height:'—'))+'</span>';
+  h += '<span class="badge mute">'+fmtSize(r.size)+' · '+r.elapsed+' ms</span>';
+  if (r.generator) h += '<span class="badge genbadge" title="'+esc((r.generator.format||'')+' '+(r.generator.note||''))+'">◈ 识别来源：'+esc(r.generator.name)+' · '+esc(r.generator.format||'')+'</span>';
+  if (r.comfyTexts && r.comfyTexts.length) h += '<span class="badge mute" id="ctJump" style="cursor:pointer" title="展开并跳转到折叠的提示词框">⊞ '+r.comfyTexts.length+' 个其它提示词框已折叠</span>';
+  h += '</div>';
+  if (!hasT && !hasS) {
+    h += '<div class="notice err"><b>未发现生成元数据。</b><br>已尝试 NovelAI / A1111 / Forge / ComfyUI / InvokeAI / Fooocus / SwarmUI / Midjourney 等常见格式（PNG 文本块、EXIF/XMP、alpha/RGB LSB 隐写）。常见原因：图片被转为 JPEG、截图、被社交软件重编码、被扁平化为 RGB（丢失 alpha 通道）、或经过缩放/裁剪。隐写数据要求无损 RGBA 像素，且图片不能太小（至少 152 个像素位）。</div>';
+  }
+  if (r.warnings.length) h += '<div class="notice warn"><b>解析提示</b><br>'+r.warnings.map(esc).join('<br>')+'</div>';
+  if (hasS && r.stealth.parsed.kind==='json' && r.stealth.parsed.data && r.stealth.parsed.data.Comment) {
+    h += '<div class="notice">隐层数据中检测到 <code>Comment</code> 字段，已按 NovelAI 官方 <code>nai_meta.py</code> 的方式二次解析 JSON，并与完整数据合并展示。</div>';
+  }
+  h += '<div class="row" style="margin-bottom:14px"><span style="font-size:11.5px;color:var(--tx-3)">参数视图：</span><div class="seg" id="viewSeg" style="flex:1;max-width:430px"><button data-v="merged" class="on">合并视图</button><button data-v="text" '+(hasT?'':'disabled')+'>完整数据</button><button data-v="stealth" '+(hasS?'':'disabled')+'>隐层数据</button></div><button class="btn sm" id="copyPrompt">复制正向提示词</button><button class="btn sm" id="exportJson">导出 JSON</button></div>';
+  h += summary(mergedFields(r), r);
+  h += '<div id="fieldsHost"></div>';
+  h += comfyTextsHtml(r);
+  $('#ovContent').innerHTML = h;
+  $('#ovEmpty').classList.add('hidden');
+  $('#ovContent').classList.remove('hidden');
+  let view = 'merged';
+  const show = v => { view=v; const f = v==='merged'?mergedFields(r):(r.sources[v]?r.sources[v].fields:{}); state.viewFields=f; renderFields(f, $('#fieldsHost')); };
+  show('merged');
+  $('#viewSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; $$('#viewSeg button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); show(b.dataset.v); });
+  $('#copyPrompt').onclick = ()=>{ const f=mergedFields(r), v=f.prompt||f['v4_prompt.caption.base_caption']||f.Description||''; if(v){ copy(String(v)); toast('已复制正向提示词'); } else toast('没有找到正向提示词','warn'); };
+  $('#exportJson').onclick = ()=>download(r.name.replace(/\.[^.]+$/,'')+'.metadata.json', JSON.stringify(buildExport(r), null, 2), 'application/json');
+  $('#fieldsHost').addEventListener('click', e=>{
+    const el=e.target.closest('[data-copy]'); if(!el) return;
+    const f = view==='merged'?mergedFields(r):(r.sources[view]?r.sources[view].fields:{});
+    copy(String(f[el.dataset.copy]??'')); toast('已复制字段值');
+  });
+  const jump=$('#ctJump');
+  if(jump) jump.onclick=()=>{ const d=document.querySelector('.comfytexts'); if(d){ d.open=true; if(d.scrollIntoView) d.scrollIntoView({behavior:'smooth',block:'center'}); } };
+  startModelLookup(r);
+}
+
+function buildExport(r) {
+  const o = { file:r.name, size:r.size, width:r.pixels?r.pixels.width:null, height:r.pixels?r.pixels.height:null, generator:r.generator||null };
+  if (r.exif && Object.keys(r.exif).length) o.exif=r.exif;
+  if (r.xmp && Object.keys(r.xmp).length) o.xmp=r.xmp;
+  const ml={}; LOOKUP.cache.forEach((rec,ck)=>{ if(rec.links.length) ml[ck]=rec.links; });
+  if (Object.keys(ml).length) o.modelLookup=ml;
+  if (r.sources.text) o.textChunks = r.sources.text.text, o.comment = r.sources.text.comment||null;
+  if (r.stealth) o.stealth = { magic:r.stealth.magic, channel:r.stealth.mode, bitOrder:r.stealth.order, compressed:r.stealth.compressed,
+    payloadBytes:r.stealth.payloadBytes, fec:r.stealth.fec, data:r.stealth.parsed.data||r.stealth.parsed.rawText };
+  if(r.comfyTexts && r.comfyTexts.length) o.comfyTexts=r.comfyTexts;
+  o.mergedParameters = mergedFields(r);
+  return o;
+}
+
+function renderRaw(r) {
+  let h = '';
+  const t=r.sources.text, s=r.sources.stealth;
+  h += '<div class="row" style="margin-bottom:14px"><button class="btn sm" id="copyAllRaw">复制全部原始数据</button><span style="font-size:11px;color:var(--tx-3)">共 '+(t?t.chunks.length:0)+' 个 PNG 文本块'+(s?' + 隐写载荷':'')+'</span></div>';
+  if (t) {
+    h += '<p class="mini-t">PNG 文本块（完整数据）</p>';
+    t.chunks.forEach((c,i)=>{
+      h += '<div class="chunk'+(i===0?' open':'')+'"><div class="chunk-h"><span class="ty">'+esc(c.type)+'</span><span class="kw">'+esc(c.keyword||'(无关键字)')+'</span><span class="len">'+fmtSize(c.len)+(c.compressed?' · 已解压':'')+'</span></div><div class="chunk-b"><pre>'+esc(c.text!=null?c.text:'(二进制块 '+fmtSize(c.len)+')')+'</pre></div></div>';
+    });
+    if (t.comment) h += '<p class="mini-t" style="margin-top:16px">Comment JSON（格式化）</p><div class="rawbox">'+esc(JSON.stringify(t.comment,null,2))+'</div>';
+  }
+  if (s) {
+    h += '<p class="mini-t" style="margin-top:18px">隐层数据解压后的原始内容（'+esc(s.label)+'）</p>';
+    h += '<div class="rawbox">'+esc(r.stealth.parsed.rawText || JSON.stringify(r.stealth.parsed.data,null,2) || '')+'</div>';
+    h += '<p class="mini-t" style="margin-top:14px">隐写压缩载荷（前 256 字节 HEX）</p><div class="rawbox light">'+esc(Array.from(r.stealth.payload.slice(0,256)).map(x=>x.toString(16).padStart(2,'0')).join(' '))+(r.stealth.payload.length>256?'\n… 共 '+fmtSize(r.stealth.payload.length):'')+'</div>';
+  }
+  if (!t && !s) h += '<div class="notice warn">没有可展示的原始数据。</div>';
+  $('#p-raw').innerHTML = h;
+  $$('#p-raw .chunk-h').forEach(el=>el.onclick=()=>el.parentElement.classList.toggle('open'));
+  const all = [];
+  if (t) t.chunks.forEach(c=>all.push('# '+c.type+' / '+c.keyword+'\n'+(c.text||'')));
+  if (s) all.push('# stealth / '+r.stealth.magic+'\n'+(r.stealth.parsed.rawText||JSON.stringify(r.stealth.parsed.data,null,2)||''));
+  $('#copyAllRaw').onclick=()=>{ copy(all.join('\n\n')); toast('已复制全部原始数据'); };
+}
+
+function renderDiag(r) {
+  let h = '';
+  const px=r.pixels, s=r.stealth, t=r.sources.text, st=r.sources.stealth;
+  h += '<p class="mini-t">载体技术信息</p>';
+  if (px) {
+    let a0=0,a1=0,other=0;
+    const d=px.data, n=Math.min(d.length/4, 200000);
+    for(let i=0;i<n;i++){ const a=d[i*4+3]; if(a===255)a1++; else if(a===254)a0++; else other++; }
+    h += '<div class="group"><div class="group-body">';
+    const rows = [['像素解码来源',px.source],['尺寸',px.width+' × '+px.height+' ('+(px.width*px.height).toLocaleString()+' px)'],
+      ['PNG 颜色类型',px.colorType!=null?px.colorType+' ('+({0:'灰度',2:'RGB',3:'调色板',4:'灰度+Alpha',6:'RGBA'}[px.colorType]||'?')+')':'—'],
+      ['原生 Alpha 通道',px.nativeHasAlpha?'是':'否（RGB 隐写仍可尝试）'],
+      ['Alpha LSB 分布（采样 '+n.toLocaleString()+' px）','alpha=255: '+a1+' · alpha=254: '+a0+' · 其它: '+other],
+      ['LSB 容量',fmtSize(Math.floor(px.width*px.height/8))+'（alpha 1bit/px） / '+fmtSize(Math.floor(px.width*px.height*3/8))+'（rgb 3bit/px）']];
+    rows.forEach(x=>h+='<div class="kv"><div class="k">'+esc(x[0])+'</div><div class="v">'+esc(x[1])+'</div></div>');
+    h += '</div></div>';
+  }
+  if (s) {
+    h += '<p class="mini-t" style="margin-top:18px">隐写诊断 · '+esc(s.magic)+'</p>';
+    h += '<div class="group"><div class="group-body">';
+    [['魔术字 (magic)',s.magic],['通道模式',s.mode==='alpha'?'Alpha LSB（1 bit / 像素）':'RGB LSB（3 bit / 像素）'],
+     ['位遍历顺序',s.order==='column'?'列优先（x 外层、y 内层）— NovelAI 官方':'行优先（兼容模式）'],
+     ['每字节位序','MSB first'],['压缩',s.compressed?'gzip（stealth_*comp）':'未压缩（stealth_*info）'],
+     ['长度字段',s.bits+' bits = '+fmtSize(s.payloadBytes)],
+     ['载荷占容量',s.usedBits.toLocaleString()+' / '+s.capacityBits.toLocaleString()+' bits（'+s.ratio+'%）'],
+     ['解压结果',s.parsed.kind==='json'?'JSON 对象（NovelAI 元数据）':s.parsed.kind==='infotext'?'A1111 / Forge infotext 文本':'错误：'+s.parsed.error],
+     ['FEC 前向纠错',s.fec||'未检测到'],['官方实现','NovelAI/novelai-image-metadata → nai_meta.py']].forEach(x=>h+='<div class="kv"><div class="k">'+esc(x[0])+'</div><div class="v">'+esc(x[1])+'</div></div>');
+    h += '</div></div>';
+  } else if (state.mode!=='text') {
+    h += '<div class="notice warn">未匹配到 stealth_pngcomp / stealth_pnginfo / stealth_rgbcomp / stealth_rgbinfo 魔术字。隐写数据可能已被破坏（转 JPEG、扁平化为 RGB、缩放、重编码），或本图未写入隐层数据。</div>';
+  }
+  // 对比
+  if (t && st) {
+    const A=t.fields, B=st.fields, keys=Array.from(new Set(Object.keys(A).concat(Object.keys(B)))).sort();
+    let diff=0;
+    h += '<p class="mini-t" style="margin-top:18px">完整数据 vs 隐层数据 · 逐字段对比（'+keys.length+' 项）</p>';
+    h += '<table class="cmp"><thead><tr><th>字段</th><th>完整数据（文本块）</th><th>隐层数据（LSB）</th></tr></thead><tbody>';
+    keys.forEach(k=>{
+      const a=A[k], b=B[k], sa=JSON.stringify(a), sb=JSON.stringify(b), d=sa!==sb; if(d)diff++;
+      h += '<tr class="'+(d?'diff':'')+'"><td class="k">'+esc(k)+'</td><td class="a">'+esc(sa===undefined?'—':String(sa).slice(0,160))+'</td><td class="b">'+esc(sb===undefined?'—':String(sb).slice(0,160))+'</td></tr>';
+    });
+    h += '</tbody></table>';
+    h += '<div class="notice '+(diff?'warn':'info')+'" style="margin-top:12px">'+ (diff ? '有 '+diff+' 个字段存在差异。通常隐层数据是文本块的 gzip 副本（删去 Title 以省空间），差异多来自写入时机或后续编辑。' : '两个载体的参数完全一致，隐层数据是完整数据的无损副本。') +'</div>';
+  }
+  h += '<div class="notice info" style="margin-top:16px"><b>格式速记</b><br>头部 = 15 字节 magic + 4 字节大端长度（单位 bit）+ gzip( JSON )；bit 写入 alpha 通道最低位，列优先、MSB first；写满区域 alpha 为 254/255，其余置 255。可选 FEC 长度紧跟载荷之后（0xFFFFFFFF 表示无）。<br><b>签名校验：</b>Comment 中的 signed_hash 是 Ed25519 对 sha256(图像字节 + 去除 signed_hash 的 Comment JSON) 的签名；任何像素改动都会使其失效。</div>';
+  $('#p-diag').innerHTML = h;
+}
+
+function toast(msg, kind) {
+  let el = $('#toast');
+  if (!el) { el=document.createElement('div'); el.id='toast'; el.style.cssText='position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#1d2233;color:#fff;padding:9px 18px;border-radius:9px;font-size:12.5px;z-index:99;box-shadow:0 6px 24px rgba(0,0,0,.2)'; document.body.appendChild(el); }
+  el.textContent=msg; el.style.background = kind==='warn'?'#b8730a':'#1d2233';
+  clearTimeout(el._t); el._t=setTimeout(()=>el.remove(),2000);
+}
+function copy(text){ if(navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text)); else fallbackCopy(text); }
+function fallbackCopy(t){ const a=document.createElement('textarea'); a.value=t; a.style.position='fixed'; a.style.opacity='0'; document.body.appendChild(a); a.select(); try{document.execCommand('copy');}catch(e){} a.remove(); }
+function download(name, content, mime){ const b=new Blob([content],{type:mime}); const u=URL.createObjectURL(b); const a=document.createElement('a'); a.href=u; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(u),1500); }
+
+async function loadFile(file, index) {
+  state.current = index;
+  renderFileList();
+  showPreview(file);
+  setStatus('<span class="spin"></span>正在解析 '+esc(file.name)+' …');
+  let r;
+  try { r = await analyze(file); }
+  catch(e){ r = { name:file.name,size:file.size,file,warnings:['解析异常：'+e.message],sources:{},pixels:null,elapsed:0 }; }
+  state.results[index] = r;
+  setStatus(statusLine('✓','解析完成 · '+r.elapsed+' ms','var(--green)') +
+    statusLine('·','完整数据：'+(r.sources.text?r.sources.text.chunks.length+' 个文本块 / '+Object.keys(r.sources.text.fields).length+' 个参数':'未发现')) +
+    statusLine('·','隐层数据：'+(r.stealth?r.stealth.magic+' / '+Object.keys(r.sources.stealth.fields).length+' 个参数':'未发现')) +
+    (r.warnings.length?statusLine('!',r.warnings.join('；'),'var(--amber)'):''));
+  renderOverview(r); renderRaw(r); renderDiag(r);
+}
+
+function renderFileList() {
+  $('#fileList').innerHTML = state.files.map((f,i)=>'<div class="fileitem'+(i===state.current?' on':'')+'" data-i="'+i+'"><span>🖼</span><span class="nm" title="'+esc(f.name)+'">'+esc(f.name)+'</span><span class="sz">'+fmtSize(f.size)+'</span></div>').join('');
+  $$('#fileList .fileitem').forEach(el=>el.onclick=()=>loadFile(state.files[+el.dataset.i], +el.dataset.i));
+}
+function showPreview(file) {
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+  state.previewUrl = URL.createObjectURL(file);
+  $('#preview').innerHTML='<img src="'+state.previewUrl+'" alt="预览">';
+}
+function addFiles(list) {
+  const arr=Array.from(list).filter(f=>f.type.startsWith('image/')||/\.(png|webp|jpg|jpeg|bmp|gif)$/i.test(f.name));
+  if(!arr.length){ toast('请选择图片文件','warn'); return; }
+  arr.forEach(f=>state.files.push(f));
+  state.results.length=state.files.length;
+  renderFileList();
+  loadFile(arr[0], state.files.length-arr.length);
+}
+
+/* ------------------------- GitHub 面板 ------------------------- */
+const REPOS = [
+  { r:'NovelAI/novelai-image-metadata', tag:'官方', ds:'NovelAI 官方元数据脚本：nai_meta.py 提取 alpha 隐写、nai_sig.py 验签、nai_meta_writer.py 写入' },
+  { r:'lllyasviel/stable-diffusion-webui-forge', tag:'实现参考', ds:'modules/stealth_infotext.py：stealth_pnginfo / pngcomp / rgbinfo / rgbcomp 四种格式读写' },
+  { r:'receyuki/stable-diffusion-prompt-reader', tag:'解析器', ds:'NovelAI Parser：legacy 文本块 + stealth LSB 双模式，LSBExtractor 实现' },
+  { r:'Exception0x0194/stealth-watermark-reader-wasm', tag:'WASM', ds:'浏览器 WASM 读取 alpha 通道隐写水印，移植自 NovelAI 官方仓库' },
+  { r:'caru-ini/genmeta-bot', tag:'TypeScript', ds:'Discord 机器人：PNG 文本块 + alpha/RGB LSB 隐写检测，支持 V4 char_captions' },
+  { r:'vabock/novelai-image-metadata', tag:'镜像', ds:'官方仓库镜像 / 分叉，含 FEC 与 latent 处理说明' },
+  { r:'deepratna-awale/sd-parsers', tag:'格式参考', ds:'浏览器端多格式解析：A1111 / ComfyUI / InvokeAI / Fooocus / NovelAI / SwarmUI 等，含 LoRA 与哈希提取' },
+  { r:'AUTOMATIC1111/stable-diffusion-webui', tag:'格式源头', ds:'infotext 写入实现：parameters 文本块、Model hash、Lora hashes、TI hashes 的来源' },
+  { r:'comfyanonymous/ComfyUI', tag:'格式源头', ds:'PNG 保存节点写入 prompt / workflow JSON 节点图，含 checkpoint 与 LoRA 节点' },
+  { r:'invoke-ai/InvokeAI', tag:'格式源头', ds:'invokeai_metadata / invokeai_graph 结构化元数据格式' },
+  { r:'lllyasviel/Fooocus', tag:'格式参考', ds:'Comment JSON 与 A1111 风格 parameters 双写的实现参考' },
+  { r:'civitai/civitai', tag:'API 参考', ds:'官方仓库与 REST API 文档：/api/v1/model-versions/by-hash/{hash} 哈希反查' },
+  { r:'padeoe/hf-mirror-site', tag:'镜像站', ds:'hf-mirror.com 开源源码：Caddy 反代 huggingface.co，API 路径与上游完全一致' },
+  { r:'LianZiZhou/UniversalProxy', tag:'反代', ds:'Rust 多站点反代：内置 Civitai / Hugging Face 预设，网页、/api/v1/* 与下载链路整体映射' },
+  { r:'tomowang/c-mirror', tag:'反代', ds:'OpenResty + Lua 反代 civitai.com 并转换 API 响应，如 /api/v1/models/{id}' },
+  { r:'Long17369/Xget', tag:'加速', ds:'路径前缀式加速：xget.xi-xu.me/civitai/api/v1/... 与 /hf/...，可用于直连失败时回退' }
+];
+
+const OFFLINE = `# NovelAI 图片元数据的两种载体
+
+## 1. 完整数据 · PNG 文本块（tEXt / iTXt）
+官方下载的 PNG 写入以下文本块（Latin-1 / UTF-8）：
+- Title、Description、Software = "NovelAI"、Source = 模型名（如 NovelAI Diffusion V4.5）
+- Generation time、Comment（JSON 字符串，含全部生成参数）
+
+Comment JSON 常见字段：prompt、uc、steps、scale、seed、sampler、noise_schedule、
+width、height、n_samples、uncond_scale、cfg_rescale、legacy_v3_extend、signed_hash；
+V4/V4.5 另有 v4_prompt.caption.base_caption / char_captions、v4_negative_prompt、use_coords、use_order。
+
+## 2. 隐层数据 · stealth_pngcomp（Alpha 通道 LSB）
+来自 NovelAI/novelai-image-metadata 的 nai_meta.py：
+
+\`\`\`python
+def byteize(alpha):
+    alpha = alpha.T.reshape((-1,))          # 转置 -> 列优先（x 外层，y 内层）
+    alpha = alpha[:(alpha.shape[0] // 8) * 8]
+    alpha = np.bitwise_and(alpha, 1)        # 取 LSB
+    return np.packbits(alpha.reshape((-1, 8)), axis=1)   # MSB first
+
+reader = LSBExtractor(image)               # 必须 RGBA
+magic  = reader.get_next_n_bytes(15).decode("utf-8")   # "stealth_pngcomp"
+read_len = reader.read_32bit_integer() // 8            # 大端，单位是 bit
+json_data = json.loads(gzip.decompress(reader.get_next_n_bytes(read_len)))
+if isinstance(json_data["Comment"], str):
+    json_data["Comment"] = json.loads(json_data["Comment"])
+\`\`\`
+
+写入端（nai_meta_writer.py）：
+\`\`\`python
+injector.put_string("stealth_pngcomp")
+injector.put_32bit_integer(len(gzip.compress(json.dumps(data).encode())) * 8)
+injector.put_bytes(gzip_data)
+# finalize(): data[..., -1] = (a & 0xFE) | bit，未写满区域 alpha = 0xFF
+\`\`\`
+
+四种 magic（15 字节）：stealth_pngcomp / stealth_pnginfo（Alpha 1bit/px）、
+stealth_rgbcomp / stealth_rgbinfo（RGB 3bit/px）。*comp 为 gzip 压缩，*info 为明文。
+载荷之后可跟 4 字节 FEC 长度，0xFFFFFFFF 表示无（官方目前不写 FEC）。
+
+## 3. 生存条件
+删除文本块、无损保存 RGBA 后隐写仍在；转 JPEG、flatten 成 RGB、缩放/重采样、
+有损压缩或社交平台重编码都会破坏 alpha LSB。任何像素改动也会让 signed_hash 失效。
+
+## 4. 签名
+signed_hash 为 Ed25519 对 sha256(image_bytes + comment_json_bytes) 的签名，
+公钥 base64: Y2JcQAOhLwzwSDUJPNgL04nS0Tbqm7cSRc4xk0vRMic=
+计算前需删除 Comment 中的 signed_hash，并将 alpha LSB 清零（a &= 0xFE）。
+
+## 5. 其它绘画工具的元数据格式（功能统合）
+
+| 工具 | 载体 | 关键字段 |
+| --- | --- | --- |
+| AUTOMATIC1111 / Forge / SD.Next / Civitai(A1111 风格) | tEXt \`parameters\` | 首行正向提示词、\`Negative prompt:\`，末行 \`Steps, Sampler, CFG scale, Seed, Size, Model, Model hash, Lora hashes, TI hashes, Version, Hires...\` |
+| ComfyUI（含 JPEG/WebP 保存节点） | tEXt \`prompt\` + \`workflow\` | 完整节点图 JSON：\`CheckpointLoaderSimple.ckpt_name\`、\`LoraLoader.lora_name/strength_model\`、\`KSampler\`、\`CLIPTextEncode.text\`、\`EmptyLatentImage.width/height\` |
+| InvokeAI | tEXt \`invokeai_metadata\` / \`sd-metadata\` / \`invokeai_graph\` | \`positive_prompt, negative_prompt, model, loras, steps, cfg_scale, scheduler, seed, width, height\` |
+| Fooocus | \`Comment\` JSON（部分版本兼写 \`parameters\`） | \`prompt, negative_prompt, base_model, refiner_model, loras, style_selections, steps, cfg_scale, seed\` |
+| SwarmUI | tEXt \`sui_image_params\` | \`prompt, negativeprompt, model, loras, steps, cfgscale, seed, width, height, swarm_version\` |
+| Easy Diffusion | 逐行 \`key: value\` 文本 | \`Prompt, Negative Prompt, Steps, Sampler, CFG Scale, Seed, Model\` |
+| Midjourney | EXIF \`ImageDescription\` / XMP \`dc:description\` / PNG \`Description\` | 打包在一个 Description 字符串里：完整提示词、\`--v --ar --s --chaos --weird --seed --sref --cref --niji\` 与 \`Job ID\`；另有 IPTC \`trainedAlgorithmicMedia\`、Author、Digital Image GUID |
+
+解析实现参考：\`deepratna-awale/sd-parsers\`（浏览器 TypeScript，多格式）、\`@enslo/sd-metadata\`（含 stealth 恢复与 ComfyUI/InvokeAI 读取）、\`receyuki/stable-diffusion-prompt-reader\`、\`d3x-at/sd-parsers\`（Python 原版）。
+
+## 6. 哈希与模型站反查
+
+- A1111 的 \`Model hash\` 通常是 **AutoV2**（文件 SHA256 的前 10 位十六进制）；\`Lora hashes\` / \`TI hashes\` 同理，格式为 \`"名称: 哈希, ..."\`。
+- Civitai 公开端点（无需 Token）：\`GET https://civitai.com/api/v1/model-versions/by-hash/{hash}\`，支持 AutoV1(8)、AutoV2(10)、AutoV3(12)、SHA256(64)、CRC32、BLAKE3，不区分大小写。返回 \`id, modelId, name, baseModel, model:{name,type}, files[].hashes, trainedWords\`，跳转页为 \`https://civitai.com/models/{modelId}?modelVersionId={id}\`。也有批量端点 \`POST /api/v1/model-versions/by-hash\` 与 \`/by-hash/ids\`。
+- Hugging Face Hub：\`GET https://huggingface.co/api/models?search={名称或哈希}&limit=N\`，返回 \`[{id, ...}]\`，命中后生成 \`https://huggingface.co/{id}\`。
+- Civitai 名称检索：\`GET https://civitai.com/api/v1/models?query={名称}&limit=N\`。
+- 仅在联网且实际命中公开模型时，才会在对应模型 / 哈希下方生成跳转链接；离线、404 或限流静默跳过，不影响本地解析。
+- **镜像 / 备用域回退**（仅在"不可达"而非 404 时切换）：Hugging Face → \`https://hf-mirror.com\`（同路径 API，源码 \`padeoe/hf-mirror-site\`），命中链接也改用镜像域名；Civitai → 官方备用域 \`https://civitai.red\`（完整目录）→ 社区反代 \`https://xget.xi-xu.me/civitai/api/v1/...\`（\`Long17369/Xget\`）。可自建的反代项目：\`LianZiZhou/UniversalProxy\`、\`tomowang/c-mirror\`。完整 64 位 SHA256 另附 \`https://civarchive.com/sha256/{hash}\` 跨平台存档页。`;
+
+function md2html(s) {
+  let h = esc(s);
+  const blocks=[];
+  h = h.replace(/```([\s\S]*?)```/g, (m,c)=>{ blocks.push('<pre><code>'+c.replace(/^\n/,'')+'</code></pre>'); return '\u0000B'+(blocks.length-1)+'\u0000'; });
+  h = h.replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/^# (.+)$/gm,'<h1>$1</h1>');
+  h = h.replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+  h = h.replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  h = h.replace(/^[-*] (.+)$/gm,'<li>$1</li>').replace(/(<li>[\s\S]*?<\/li>)(?![\s\S]*?<li>)/,'<ul>$1</ul>');
+  h = h.split('\n').map(l=>/^<(h\d|pre|ul|li|\u0000B)/.test(l)?l:(l.trim()?l+'<br>':'')).join('\n');
+  h = h.replace(/\u0000B(\d+)\u0000/g,(m,i)=>blocks[+i]);
+  return h;
+}
+
+function renderRepoList() {
+  $('#ghList').innerHTML = REPOS.map((x,i)=>'<div class="gh-item'+(state.ghRepo===x.r?' on':'')+'" data-r="'+esc(x.r)+'"><span class="ic">▣</span><div><div class="nm">'+esc(x.r)+'</div><div class="ds">'+esc(x.ds)+'</div></div><span class="tag">'+esc(x.tag)+'</span></div>').join('');
+  $$('#ghList .gh-item').forEach(el=>el.onclick=()=>fetchRepo(el.dataset.r));
+  $('#ghOffline').innerHTML='<div class="md">'+md2html(OFFLINE)+'</div>';
+}
+
+async function ghFetch(url, raw) {
+  const r = await fetch(url, { headers: { 'Accept': raw?'application/vnd.github.raw+json':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' } });
+  if (!r.ok) throw new Error('GitHub API '+r.status+'：'+(r.status===403?'匿名请求速率超限（60 次/小时），请稍后再试':r.status===404?'仓库或文件不存在':r.statusText));
+  return raw ? r.text() : r.json();
+}
+function parseRepoArg(s) {
+  s = (s||'').trim();
+  let m = s.match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)/);
+  if (m) return m[1]+'/'+m[2].replace(/\.git$/,'');
+  m = s.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
+  return m ? m[1]+'/'+m[2].replace(/\.git$/,'') : null;
+}
+async function fetchRepo(repo) {
+  state.ghRepo = repo; renderRepoList();
+  $('#ghResult').innerHTML = '<div class="notice info"><span class="spin"></span>正在读取 '+esc(repo)+' …</div>';
+  try {
+    const info = await ghFetch('https://api.github.com/repos/'+repo);
+    let h = '<div class="notice">仓库：<b>'+esc(info.full_name)+'</b> · <a href="'+esc(info.html_url)+'" target="_blank" rel="noopener">在 GitHub 打开 ↗</a></div>';
+    h += '<div class="gh-meta">'+
+      '<div> Stars <b>'+(info.stargazers_count||0).toLocaleString()+'</b></div>'+
+      '<div> Forks <b>'+(info.forks_count||0).toLocaleString()+'</b></div>'+
+      '<div> 语言 <b>'+esc(info.language||'—')+'</b></div>'+
+      '<div> 许可 <b>'+esc(info.license?info.license.spdx_id:'—')+'</b></div>'+
+      '<div> 默认分支 <b>'+esc(info.default_branch||'main')+'</b></div>'+
+      '<div> 更新 <b>'+esc((info.pushed_at||'').slice(0,10))+'</b></div></div>';
+    h += '<div style="font-size:12.5px;color:var(--tx-2);margin-bottom:14px">'+esc(info.description||'（无描述）')+'</div>';
+    h += '<div class="split"><div><p class="mini-t">README</p><div id="ghReadme" class="md" style="max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:12px"><span class="spin"></span>加载中</div></div>'+
+         '<div><p class="mini-t">文件树（点击 .py / .js / .md / .ts 查看源码）</p><div id="ghTree" class="tree"><span class="spin"></span>加载中</div><p class="mini-t" style="margin-top:12px">源码内容</p><div id="ghCode" class="rawbox" style="max-height:420px">点击左侧文件查看内容。</div></div></div>';
+    $('#ghResult').innerHTML = h;
+    // README
+    ghFetch('https://api.github.com/repos/'+repo+'/readme', true)
+      .then(t=>$('#ghReadme').innerHTML=md2html(t))
+      .catch(e=>$('#ghReadme').innerHTML='<div class="notice warn">README 读取失败：'+esc(e.message)+'</div>');
+    // Tree
+    ghFetch('https://api.github.com/repos/'+repo+'/git/trees/'+encodeURIComponent(info.default_branch||'main')+'?recursive=1')
+      .then(tr=>{
+        const files=(tr.tree||[]).filter(x=>x.type==='blob'&&/\.(py|js|ts|md|json|rs|html)$/i.test(x.path));
+        $('#ghTree').innerHTML = files.length?files.map(x=>'<div data-p="'+esc(x.path)+'" title="'+esc(x.path)+'">'+esc(x.path)+'</div>').join(''):'<div>（无可查看文件）</div>';
+        $$('#ghTree div[data-p]').forEach(el=>el.onclick=()=>{
+          $$('#ghTree div').forEach(x=>x.classList.remove('on')); el.classList.add('on');
+          $('#ghCode').innerHTML='<span class="spin"></span>加载中';
+          fetch('https://raw.githubusercontent.com/'+repo+'/'+encodeURIComponent(info.default_branch||'main')+'/'+el.dataset.p.split('/').map(encodeURIComponent).join('/'))
+            .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); })
+            .then(t=>$('#ghCode').textContent=t.slice(0,300000))
+            .catch(e=>$('#ghCode').textContent='读取失败：'+e.message);
+        });
+      })
+      .catch(e=>$('#ghTree').innerHTML='<div class="notice warn">文件树读取失败：'+esc(e.message)+'</div>');
+  } catch(e) {
+    $('#ghResult').innerHTML='<div class="notice err"><b>读取失败</b><br>'+esc(e.message)+'<br>若以 file:// 打开且浏览器阻止跨域请求，可在该目录启动本地服务器（如 <code>python -m http.server</code>）后访问；也可直接使用下方离线格式速查。</div>';
+  }
+}
+async function ghSearch() {
+  $('#ghResult').innerHTML='<div class="notice info"><span class="spin"></span>搜索 GitHub 相关项目…</div>';
+  try {
+    const j = await ghFetch('https://api.github.com/search/repositories?q=novelai+metadata+OR+stealth+pnginfo+OR+hf-mirror+OR+civitai+proxy&sort=stars&per_page=12');
+    $('#ghResult').innerHTML='<p class="mini-t">搜索结果（'+j.total_count+' 个）</p><div class="gh-list">'+j.items.map(x=>'<div class="gh-item" data-r="'+esc(x.full_name)+'"><span class="ic">▣</span><div><div class="nm">'+esc(x.full_name)+'</div><div class="ds">'+esc(x.description||'（无描述）')+'</div></div><span class="tag">★ '+(x.stargazers_count||0)+'</span></div>').join('')+'</div>';
+    $$('#ghResult .gh-item').forEach(el=>el.onclick=()=>fetchRepo(el.dataset.r));
+  } catch(e){ $('#ghResult').innerHTML='<div class="notice err">搜索失败：'+esc(e.message)+'</div>'; }
+}
+
+/* ------------------------------ 事件 ------------------------------ */
+/* 白天 / 夜间模式（记忆到 localStorage，首次跟随系统偏好） */
+function applyTheme(t){
+  if(document.documentElement) document.documentElement.setAttribute('data-theme',t);
+  const b=$('#themeBtn'); if(b && b.textContent!==undefined) b.textContent = t==='dark'?'☀ 白天':'☾ 夜间';
+  try{ localStorage.setItem('imgmeta-theme',t); }catch(e){}
+}
+(function(){
+  let t=null; try{ t=localStorage.getItem('imgmeta-theme'); }catch(e){}
+  if(t!=='dark'&&t!=='light'&&window.matchMedia) t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+  applyTheme(t==='dark'?'dark':'light');
+})();
+$('#themeBtn').onclick=()=>applyTheme(document.documentElement && document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
+$('#capChip').textContent = typeof DecompressionStream!=='undefined' ? '✓ 无损解码可用' : '⚠ 浏览器缺少 DecompressionStream';
+$('#pickBtn').onclick=()=>$('#fileInput').click();
+$('#drop').onclick=()=>$('#fileInput').click();
+$('#fileInput').onchange=e=>addFiles(e.target.files);
+$('#clearBtn').onclick=()=>{ state.files=[]; state.results=[]; state.current=-1; renderFileList(); $('#preview').innerHTML='<div class="thumb-empty">尚无预览</div>'; setStatus('等待载入图片…'); $('#ovContent').classList.add('hidden'); $('#ovEmpty').classList.remove('hidden'); $('#p-raw').innerHTML='<div class="empty"><div class="ic">◇</div><div class="t">等待数据</div></div>'; $('#p-diag').innerHTML='<div class="empty"><div class="ic">◇</div><div class="t">等待数据</div></div>'; };
+['dragenter','dragover'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.add('over');}));
+['dragleave','drop'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.remove('over');}));
+$('#drop').addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+document.addEventListener('paste',e=>{ const fs=Array.from(e.clipboardData?.files||[]); if(fs.length) addFiles(fs); });
+$$('#tabs button').forEach(b=>b.onclick=()=>{ $$('#tabs button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); $$('.panel').forEach(p=>p.classList.remove('on')); $('#p-'+b.dataset.t).classList.add('on'); });
+$$('#modeSeg button').forEach(b=>b.onclick=()=>{ $$('#modeSeg button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); state.mode=b.dataset.m; if(state.current>=0) loadFile(state.files[state.current],state.current); });
+$('#aboutBtn').onclick=()=>{ $$('#tabs button').forEach(x=>x.classList.remove('on')); $$('#tabs button').find(x=>x.dataset.t==='github').classList.add('on'); $$('.panel').forEach(p=>p.classList.remove('on')); $('#p-github').classList.add('on'); window.scrollTo({top:0,behavior:'smooth'}); };
+$('#ghGo').onclick=()=>{ const r=parseRepoArg($('#ghInput').value); if(r) fetchRepo(r); else toast('请输入 owner/repo 或 GitHub 链接','warn'); };
+$('#ghInput').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#ghGo').click(); });
+$('#ghSearch').onclick=ghSearch;
+renderRepoList();
+</script>
+</body>
+</html>
